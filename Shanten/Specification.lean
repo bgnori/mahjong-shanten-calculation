@@ -35,6 +35,18 @@ def Complete : Shape → Hand → Prop
       ValidCounts hand ∧
         hand.fixedMelds = 0 ∧ TileCounts.IsThirteenOrphans hand.counts
 
+theorem complete_sevenPairs_iff_core (hand : Hand) :
+    Complete .sevenPairs hand ↔
+      ValidCounts hand ∧ hand.fixedMelds = 0 ∧
+        TileCounts.IsSevenPairs hand.counts := by
+  rfl
+
+theorem complete_thirteenOrphans_iff_core (hand : Hand) :
+    Complete .thirteenOrphans hand ↔
+      ValidCounts hand ∧ hand.fixedMelds = 0 ∧
+        TileCounts.IsThirteenOrphans hand.counts := by
+  rfl
+
 theorem mentsuHandCompletion_iff_shantenParts
     (counts : TileCounts) (fixedMelds : Nat) (hfixed : fixedMelds ≤ 4) :
     MentsuHandCompletion (4 - fixedMelds) counts ↔
