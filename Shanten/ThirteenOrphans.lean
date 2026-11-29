@@ -20,8 +20,7 @@ open MahjongDomain
 lemma thirteenOrphans_completion_tileCount
     (hcomplete : Complete .thirteenOrphans hand) :
     tileCount hand = 14 := by
-  obtain ⟨_, _, pair, _, hcounts⟩ := hcomplete
-  unfold HasTiles at hcounts
+  obtain ⟨_, _, ⟨pair, _, hcounts⟩⟩ := hcomplete
   change (∑ tile : Tile, hand.counts tile) = 14
   simp_rw [hcounts]
   change (∑ tile : Tile,
@@ -35,14 +34,15 @@ lemma complete_thirteenOrphans_targetHand
     Complete .thirteenOrphans
       (targetHand hand (TileCounts.ofMultiset
         (orphanTiles + Multiset.replicate 1 pair))) := by
-  refine ⟨?_, hfixed, pair, hpair, ?_⟩
+  refine ⟨?_, hfixed, ⟨pair, hpair, ?_⟩⟩
   · intro tile
     change (orphanTiles + Multiset.replicate 1 pair).count tile ≤ 4
     rw [Multiset.count_add, orphanTiles_count]
     by_cases horphan : tile ∈ orphanKinds <;>
       by_cases htile : tile = pair <;>
       simp [horphan, htile, hpair]
-  · exact targetHand_hasTiles_countsOfTiles hand _
+  · intro tile
+    exact targetHand_hasTiles_countsOfTiles hand _ tile
 
 lemma reaches_thirteenOrphans_completion
     (hand : Hand) (h13 : IsThirteenTileHand hand) :
@@ -100,7 +100,7 @@ lemma kokushiWorstCase_completion_distance_ge_fourteen
     14 ≤ distance := by
   obtain ⟨after, hcomplete, _, hbound⟩ := exists_complete_with_deficit_le hreach
   have hcount := thirteenOrphans_completion_tileCount hcomplete
-  obtain ⟨_, _, pair, hpair, htiles⟩ := hcomplete
+  obtain ⟨_, _, ⟨pair, hpair, htiles⟩⟩ := hcomplete
   have hdeficit : countDeficit kokushiWorstCase.counts after.counts = 14 := by
     calc
       countDeficit kokushiWorstCase.counts after.counts = tileCount after := by

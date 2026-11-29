@@ -10,8 +10,9 @@ open MahjongDomain
 
 set_option maxRecDepth 4096
 
-def Internal.counts (entries : List (Fin 37 × Int)) : Int37Counts :=
-  fun index => (entries.map fun entry => if entry.1 = index then entry.2 else 0).sum
+def Internal.counts (entries : List (Fin 37 × Int)) : Tile37SignedCounts :=
+  fun tile =>
+    (entries.map fun entry => if entry.1 = Tile37.index tile then entry.2 else 0).sum
 
 open _root_.Shanten.Input37.Examples.Internal
 
@@ -43,13 +44,14 @@ theorem red_mixture_normalizes :
 
 theorem fourteen_normalizes :
     produces
-      ⟨fun index => redMixture.standing index + (if index = 36 then 1 else 0), []⟩
+      ⟨fun tile => redMixture.standing tile +
+        (if Tile37.index tile = 36 then 1 else 0), []⟩
       [] (fun tile => match tile with
         | .suited _ rank => if rank.val = 4 then 4 else 0
         | .honor rank => if rank.val = 0 ∨ rank.val = 6 then 1 else 0) := by
   decide
 
-def Internal.standingTen : Int37Counts := counts [(30, 4), (31, 4), (32, 2)]
+def Internal.standingTen : Tile37SignedCounts := counts [(30, 4), (31, 4), (32, 2)]
 
 def Internal.normalizedTen : TileCounts :=
   fun tile => match tile with
@@ -115,10 +117,12 @@ theorem red_identity_invariant :
       Capacity.overallMinimumSearch left.fixed left.hand =
         Capacity.overallMinimumSearch right.fixed right.hand := by
   have hleft : produces (redVariant true) []
-      (fun tile => (aggregateInt37 (redVariant true).standing tile).toNat) := by
+      (fun tile =>
+        (normalizeTile37SignedCounts (redVariant true).standing tile).toNat) := by
     decide
   have hright : produces (redVariant false) []
-      (fun tile => (aggregateInt37 (redVariant false).standing tile).toNat) := by
+      (fun tile =>
+        (normalizeTile37SignedCounts (redVariant false).standing tile).toNat) := by
     decide
   obtain ⟨left, hl⟩ := produces_success hleft
   obtain ⟨right, hr⟩ := produces_success hright

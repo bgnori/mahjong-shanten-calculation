@@ -244,10 +244,12 @@ Input validation remains a separate prerequisite, and the underlying mentsu
 enumeration is not optimized. See the [Lean source structure](./docs/SHANTEN_LEAN_STRUCTURE.md).
 
 [Shanten/Input37.lean](./Shanten/Input37.lean) is the Lean-only input layer under
-`Shanten.Input37`. Its standing and meld counts use Core's `Int37Counts`
-(`Fin 37 → Int`), preserving signed values and the contract's exact index layout.
-The layer uses Core's `Int37Index.tile`, `Int37Index.capacity`, and
-`aggregateInt37` directly rather than maintaining local aliases or wrappers.
+`Shanten.Input37`. Its standing and meld counts use Core's `Tile37SignedCounts`
+(`Tile37 → Int`), preserving signed values and red-five identity. The numeric
+`Int37Index` remains the stable boundary index for decoding inputs and reporting
+the first invalid slot; tile-kind operations use `Tile37` directly.
+`normalizeTile37SignedCounts` provides the shared signed normalization and its
+linearity, total-preservation, and capacity properties.
 `Input` contains standing counts and a list of
 `MeldInput` records with a kind string and all physical tiles.
 The Lean model uses Core's tile kinds, counts, pair tiles, and mentsu candidates

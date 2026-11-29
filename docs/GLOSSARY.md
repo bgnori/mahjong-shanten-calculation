@@ -19,7 +19,7 @@ Mahjong model, and Lean proofs. Shared domain definitions are canonical in the
 
 ## Canonical shared-domain terms / 共通ドメイン用語の正本
 
-牌種、136物理牌ID、Int37、34種への正規化、集約、牌種容量、対子・面子と
+牌種、136物理牌ID、37種の符号付きカウント、34種への正規化、牌種容量、対子・面子と
 通常形分解の共通定義は、
 [Mahjong Domain Coreの用語集](https://github.com/bgnori/mahjong-domain-core/blob/main/docs/GLOSSARY.md)
 を参照してください。この文書では、以下にshantenの入力・出力・探索に固有の意味と、
@@ -79,19 +79,20 @@ CIでは分類側も`main`でチェックアウトし、検証した各コミッ
   「么九牌・字牌」全13種という意味で使う。
 
 - **正規化 (normalization)** `[Go][Lean]`
-  共通核における34種への正規化は上記用語集を参照してください。shantenでは
-  Leanの`Input37`がCoreの `Int37Index.tile` と `aggregateInt37` を直接使い、
-  既存の符号付きInt37入力を牌種へ射影します。Go実装の入力規約はCoreの意味に
-  追随します。
+  共通核における34種への正規化は上記用語集を参照してください。Leanの`Input37`は
+  Coreの`Tile37SignedCounts`（`Tile37 → Int`）を使い、`normalizeTile37SignedCounts`
+  で赤牌を統合した34種カウントへ射影します。番号は`Int37Index`として入力境界と
+  違反位置に残し、牌種型としては使いません。Go実装の入力規約はCoreの意味に追随します。
 
 - **カウント (count)** `[一般][Go][Lean]`
-  牌種ごとの枚数。shanten Go契約の `Counts37` は符号付きInt37入力、Leanの
-  `MahjongDomain.Int37Counts` はその共有表現、`MahjongDomain.TileCounts` は
-  正規化後の自然数カウントです。共通核の符号付き集約と総数保存については正本の
-  用語集を参照してください。
+  牌種ごとの枚数。shanten Go契約の`Counts37`は符号付き37種入力、Leanの
+  `MahjongDomain.Tile37SignedCounts`は牌種を`Tile37`で添字付けする共有表現、
+  `MahjongDomain.TileCounts`は正規化後の自然数カウントです。`Int37Index`は旧来の
+  数値スロット順を保持する境界添字であり、牌種を表す型ではありません。符号付き値は
+  非負・容量などを検証する前に保持されます。
 
 - **牌種容量 / 4枚制限 (copy limit)** `[麻雀][数学]`
-  1牌種につき通常4枚までという制約。Int37スロットの容量と34種への保存則は
+  1牌種につき通常4枚までという制約。37種ごとの容量と34種への保存則は
   共通核の用語集を参照してください。shantenの `ValidCounts` と
   `CompletionRespectsCopyLimit` は完成候補や固定牌との合算に適用する利用側条件であり、
   山に残っている枚数を表すものではありません。

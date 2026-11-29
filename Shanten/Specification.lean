@@ -30,16 +30,10 @@ def Complete : Shape → Hand → Prop
           HasTiles hand (pairTiles pair + MentsuCandidateList.tiles melds)
   | .sevenPairs, hand =>
       ValidCounts hand ∧
-        hand.fixedMelds = 0 ∧
-          ∃ pairs : Finset Tile,
-            pairs.card = 7 ∧
-            HasTiles hand
-              (pairs.toList.foldr (fun tile rest => pairTiles tile + rest) 0)
+        hand.fixedMelds = 0 ∧ TileCounts.IsSevenPairs hand.counts
   | .thirteenOrphans, hand =>
       ValidCounts hand ∧
-        hand.fixedMelds = 0 ∧
-          ∃ pair, pair ∈ orphanKinds ∧
-            HasTiles hand (orphanTiles + Multiset.replicate 1 pair)
+        hand.fixedMelds = 0 ∧ TileCounts.IsThirteenOrphans hand.counts
 
 theorem mentsuHandCompletion_iff_shantenParts
     (counts : TileCounts) (fixedMelds : Nat) (hfixed : fixedMelds ≤ 4) :

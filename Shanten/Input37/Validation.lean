@@ -22,7 +22,7 @@ structure NormalizedInput where
   hand : Hand
 
 def meldCandidates : List Capacity.FixedMeld :=
-  let tiles := (List.finRange 37).map Int37Index.tile
+  let tiles := Tile.all
   tiles.map (fun tile => .meld (.koutsu tile)) ++
     ([Suit.man, .pin, .sou].flatMap fun suit =>
       (List.finRange 7).map fun start => .meld (.shuntsu ⟨suit, start⟩)) ++
@@ -32,14 +32,15 @@ lemma mem_meldCandidates (target : Capacity.FixedMeld) : target ∈ meldCandidat
   cases target with
   | kan tile =>
       simpa [meldCandidates] using
-        (show ∃ index, Int37Index.tile index = tile from
-          ⟨tile.int37Index, Int37Index.tile_int37Index tile⟩)
+        (show ∃ candidate ∈ Tile.all, Capacity.FixedMeld.kan candidate = .kan tile from
+          ⟨tile, Tile.mem_all tile, rfl⟩)
   | meld value =>
       cases value with
       | koutsu tile =>
           simpa [meldCandidates] using
-            (show ∃ index, Int37Index.tile index = tile from
-              ⟨tile.int37Index, Int37Index.tile_int37Index tile⟩)
+            (show ∃ candidate ∈ Tile.all,
+              Capacity.FixedMeld.meld (.koutsu candidate) = .meld (.koutsu tile) from
+              ⟨tile, Tile.mem_all tile, rfl⟩)
       | shuntsu sequence =>
           obtain ⟨suit, start⟩ := sequence
           have hsuit : suit ∈ [Suit.man, .pin, .sou] := by cases suit <;> simp
@@ -63,7 +64,7 @@ lemma parseMeld_isSome_iff :
 
 def normalizedHand (input : Input) (_nonnegative : Nonnegative input.standing) : Hand :=
   { counts := fun tile =>
-      (aggregateInt37 input.standing tile).toNat
+      (normalizeTile37SignedCounts input.standing tile).toNat
     fixedMelds := input.melds.length }
 
 def parsedMelds (input : Input)
@@ -87,7 +88,9 @@ lemma Internal.firstViolation_not {n : Nat} (p : Fin n → Prop) [DecidablePred 
 def validateAndNormalize (input : Input) : Except ValidationError NormalizedInput :=
   if hstanding : Nonnegative input.standing then
     if hmeldCounts : ∀ index : Fin input.melds.length, Nonnegative input.melds[index].tiles then
-      if hcapacity : ∀ index, totalCounts input index ≤ (index.capacity : Int) then
+      if hcapacity : ∀ index : Fin 37,
+          totalCounts input (Tile37.ofIndex index) ≤
+            ((Tile37.ofIndex index).capacity : Int) then
         if hlength : input.melds.length ≤ 4 then
           if hsize : standingCount input + 3 * (input.melds.length : Int) = 13 ∨
               standingCount input + 3 * (input.melds.length : Int) = 14 then

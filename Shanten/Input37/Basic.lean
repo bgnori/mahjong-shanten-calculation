@@ -1,6 +1,7 @@
 module
 
 public import MahjongDomain.Representation
+public import MahjongDomain.Tile37
 public import Shanten.Capacity.Basic
 
 @[expose] public section
@@ -18,35 +19,37 @@ open MahjongDomain
 
 structure MeldInput where
   kind : String
-  tiles : Int37Counts
+  tiles : Tile37SignedCounts
 
 structure Input where
-  standing : Int37Counts
+  standing : Tile37SignedCounts
   melds : List MeldInput
 
-def meldCounts : List MeldInput → Int37Counts
+def meldCounts : List MeldInput → Tile37SignedCounts
   | [] => fun _ => 0
-  | meld :: rest => fun index => meld.tiles index + meldCounts rest index
+  | meld :: rest => fun identity => meld.tiles identity + meldCounts rest identity
 
-def totalCounts (input : Input) : Int37Counts :=
-  fun index => input.standing index + meldCounts input.melds index
+def totalCounts (input : Input) : Tile37SignedCounts :=
+  fun identity => input.standing identity + meldCounts input.melds identity
 
 def standingCount (input : Input) : Int :=
-  ∑ index, input.standing index
+  ∑ identity, input.standing identity
 
-def Nonnegative (counts : Int37Counts) : Prop :=
-  ∀ index, 0 ≤ counts index
+def Nonnegative (counts : Tile37SignedCounts) : Prop :=
+  ∀ index : Fin 37, 0 ≤ counts (Tile37.ofIndex index)
 
-instance (counts : Int37Counts) : Decidable (Nonnegative counts) :=
+instance (counts : Tile37SignedCounts) : Decidable (Nonnegative counts) :=
   Fintype.decidableForallFintype
 
-lemma aggregateInt37_nonneg (h : Nonnegative counts) (tile : Tile) :
-    0 ≤ aggregateInt37 counts tile := by
-  unfold aggregateInt37
+lemma normalizeTile37SignedCounts_nonneg (h : Nonnegative counts) (tile : Tile) :
+    0 ≤ normalizeTile37SignedCounts counts tile := by
+  unfold normalizeTile37SignedCounts
   apply Finset.sum_nonneg
   intro index _
   split
-  · exact h index
+  · have hindex := h index.index
+    rw [Tile37.ofIndex_index] at hindex
+    exact hindex
   · omega
 
 def kindMatches (kind : String) : Capacity.FixedMeld → Bool
@@ -56,7 +59,8 @@ def kindMatches (kind : String) : Capacity.FixedMeld → Bool
 
 def MatchesMeld (raw : MeldInput) (target : Capacity.FixedMeld) : Prop :=
   kindMatches raw.kind target = true ∧
-    ∀ tile, aggregateInt37 raw.tiles tile = (target.tiles.count tile : Int)
+    ∀ tile, normalizeTile37SignedCounts raw.tiles tile =
+      (target.tiles.count tile : Int)
 
 instance (raw : MeldInput) (target : Capacity.FixedMeld) :
     Decidable (MatchesMeld raw target) :=
@@ -65,7 +69,8 @@ instance (raw : MeldInput) (target : Capacity.FixedMeld) :
 def Valid (input : Input) : Prop :=
   Nonnegative input.standing ∧
     (∀ index : Fin input.melds.length, Nonnegative input.melds[index].tiles) ∧
-    (∀ index, totalCounts input index ≤ (index.capacity : Int)) ∧
+    (∀ index : Fin 37, totalCounts input (Tile37.ofIndex index) ≤
+      ((Tile37.ofIndex index).capacity : Int)) ∧
     input.melds.length ≤ 4 ∧
     (standingCount input + 3 * (input.melds.length : Int) = 13 ∨
       standingCount input + 3 * (input.melds.length : Int) = 14) ∧

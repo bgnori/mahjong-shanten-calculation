@@ -140,7 +140,20 @@ theorem sevenPairsShanten_isShapeShanten
     unfold sevenPairsShanten
     omega
   · intro after hafter
-    obtain ⟨_, _, other, hother, htiles⟩ := hafter
+    obtain ⟨_, _, hshape⟩ := hafter
+    let other := Finset.univ.filter (fun tile => after.counts tile = 2)
+    have hother : other.card = 7 := hshape.2
+    have htiles : ∀ tile, after.counts tile = if tile ∈ other then 2 else 0 := by
+      intro tile
+      by_cases htile : tile ∈ other
+      · have hcount := (Finset.mem_filter.mp htile).2
+        simp [hcount, htile]
+      · have hnotTwo : after.counts tile ≠ 2 := by
+          intro hcount
+          exact htile (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hcount⟩)
+        rcases hshape.1 tile with hzero | htwo
+        · simp [hzero, htile]
+        · exact (hnotTwo htwo).elim
     have hcounts : after.counts = sevenPairsCompletionCounts other := by
       funext tile
       simpa [sevenPairsCompletionCounts, multiset_count_fold_pairTiles] using htiles tile

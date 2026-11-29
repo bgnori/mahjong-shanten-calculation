@@ -10,17 +10,18 @@ namespace Shanten.Input37
 open MahjongDomain
 
 lemma normalizedHand_counts_cast (h : Nonnegative input.standing) (tile : Tile) :
-    ((normalizedHand input h).counts tile : Int) = aggregateInt37 input.standing tile :=
+    ((normalizedHand input h).counts tile : Int) =
+      normalizeTile37SignedCounts input.standing tile :=
   by
     simp only [normalizedHand]
     apply Int.natCast_toNat_eq_self.mpr
-    exact aggregateInt37_nonneg h tile
+    exact normalizeTile37SignedCounts_nonneg h tile
 
 lemma normalizedHand_tileCount (h : Nonnegative input.standing) :
     (tileCount (normalizedHand input h) : Int) = standingCount input := by
   simp only [tileCount, Nat.cast_sum]
   simp_rw [normalizedHand_counts_cast h]
-  exact MahjongDomain.aggregateInt37_total input.standing
+  exact MahjongDomain.normalizeTile37SignedCounts_total input.standing
 
 private lemma fixedTiles_count (fixed : List Capacity.FixedMeld) (tile : Tile) :
     (Capacity.fixedTiles fixed).count tile =
@@ -29,31 +30,35 @@ private lemma fixedTiles_count (fixed : List Capacity.FixedMeld) (tile : Tile) :
   | nil => simp [Capacity.fixedTiles]
   | cons meld rest ih => simpa [Capacity.fixedTiles] using congrArg (meld.tiles.count tile + ·) ih
 
-private lemma aggregateInt37_meldCounts (melds : List MeldInput) (tile : Tile) :
-    aggregateInt37 (meldCounts melds) tile =
-      (melds.map fun raw => aggregateInt37 raw.tiles tile).sum := by
+private lemma normalizeTile37SignedCounts_meldCounts
+    (melds : List MeldInput) (tile : Tile) :
+    normalizeTile37SignedCounts (meldCounts melds) tile =
+      (melds.map fun raw => normalizeTile37SignedCounts raw.tiles tile).sum := by
   induction melds with
-  | nil => simp [meldCounts, aggregateInt37]
+  | nil => simp [meldCounts, normalizeTile37SignedCounts]
   | cons raw rest ih =>
-      simpa only [meldCounts, aggregateInt37_add, List.map_cons, List.sum_cons] using
-        congrArg (aggregateInt37 raw.tiles tile + ·) ih
+      simpa only [meldCounts, normalizeTile37SignedCounts_add,
+        List.map_cons, List.sum_cons] using
+        congrArg (normalizeTile37SignedCounts raw.tiles tile + ·) ih
 
 lemma parsedMelds_counts
     (hparsed : ∀ index : Fin input.melds.length,
       (parseMeld input.melds[index]).isSome = true) (tile : Tile) :
     ((Capacity.fixedTiles (parsedMelds input hparsed)).count tile : Int) =
-      aggregateInt37 (meldCounts input.melds) tile := by
-  rw [fixedTiles_count, Nat.cast_list_sum, List.map_map, aggregateInt37_meldCounts]
+      normalizeTile37SignedCounts (meldCounts input.melds) tile := by
+  rw [fixedTiles_count, Nat.cast_list_sum, List.map_map,
+    normalizeTile37SignedCounts_meldCounts]
   apply congrArg List.sum
   calc
     _ = List.ofFn (fun index : Fin input.melds.length =>
-        aggregateInt37 input.melds[index].tiles tile) := by
+        normalizeTile37SignedCounts input.melds[index].tiles tile) := by
       simp only [parsedMelds, List.map_ofFn]
       apply congrArg List.ofFn
       funext index
       exact ((parseMeld_some_matches (Option.some_get (hparsed index)).symm).2 tile).symm
     _ = _ := by
-      change List.ofFn ((fun raw => aggregateInt37 raw.tiles tile) ∘ input.melds.get) = _
+      change List.ofFn
+        ((fun raw => normalizeTile37SignedCounts raw.tiles tile) ∘ input.melds.get) = _
       rw [← List.map_ofFn, List.ofFn_get]
 
 theorem validateAndNormalize_valid
@@ -71,12 +76,19 @@ theorem validateAndNormalize_valid
   · intro tile
     change (normalizedHand input hvalid.1).counts tile +
       (Capacity.fixedTiles (parsedMelds input hparsed)).count tile ≤ MahjongDomain.copiesPerTile
-    have hbound := MahjongDomain.aggregateInt37_le_four _ hvalid.2.2.1 tile
-    have htotal : aggregateInt37 (totalCounts input) tile =
+    have hcapacity : ∀ identity : Tile37,
+        totalCounts input identity ≤ (identity.capacity : Int) := by
+      intro identity
+      have h := hvalid.2.2.1 identity.index
+      rw [Tile37.ofIndex_index] at h
+      exact h
+    have hbound := MahjongDomain.normalizeTile37SignedCounts_le_four
+      _ hcapacity tile
+    have htotal : normalizeTile37SignedCounts (totalCounts input) tile =
         ((normalizedHand input hvalid.1).counts tile : Int) +
           ((Capacity.fixedTiles (parsedMelds input hparsed)).count tile : Int) := by
       rw [normalizedHand_counts_cast hvalid.1, parsedMelds_counts hparsed]
-      exact congrFun (MahjongDomain.aggregateInt37_add _ _) tile
+      exact congrFun (MahjongDomain.normalizeTile37SignedCounts_add _ _) tile
     rw [htotal] at hbound
     omega
   · have hcount := normalizedHand_tileCount hvalid.1
@@ -105,13 +117,16 @@ theorem validated_overall_exists_unique
 
 /-- Red identity may vary, but fixed-meld kinds and normalized tile contents may not. -/
 def Equivalent (left right : Input) : Prop :=
-  aggregateInt37 left.standing = aggregateInt37 right.standing ∧
-    left.melds.map (fun raw => (raw.kind, aggregateInt37 raw.tiles)) =
-      right.melds.map (fun raw => (raw.kind, aggregateInt37 raw.tiles))
+  normalizeTile37SignedCounts left.standing = normalizeTile37SignedCounts right.standing ∧
+    left.melds.map
+        (fun raw => (raw.kind, normalizeTile37SignedCounts raw.tiles)) =
+      right.melds.map
+        (fun raw => (raw.kind, normalizeTile37SignedCounts raw.tiles))
 
 lemma parseMeld_congr
     (hkind : left.kind = right.kind)
-    (hcounts : aggregateInt37 left.tiles = aggregateInt37 right.tiles) :
+    (hcounts : normalizeTile37SignedCounts left.tiles =
+      normalizeTile37SignedCounts right.tiles) :
     parseMeld left = parseMeld right := by
   unfold parseMeld
   congr 1
@@ -119,8 +134,10 @@ lemma parseMeld_congr
   simp only [MatchesMeld, hkind, hcounts]
 
 private lemma parseMelds_congr {left right : List MeldInput}
-    (heq : left.map (fun raw => (raw.kind, aggregateInt37 raw.tiles)) =
-      right.map (fun raw => (raw.kind, aggregateInt37 raw.tiles))) :
+    (heq : left.map
+        (fun raw => (raw.kind, normalizeTile37SignedCounts raw.tiles)) =
+      right.map
+        (fun raw => (raw.kind, normalizeTile37SignedCounts raw.tiles))) :
     left.map parseMeld = right.map parseMeld := by
   induction left generalizing right with
   | nil =>

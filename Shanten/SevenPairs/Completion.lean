@@ -173,14 +173,20 @@ lemma complete_sevenPairs_of_counts
     (hcounts : ∀ tile, hand.counts tile =
       sevenPairsCompletionCounts pairs tile) :
     Complete .sevenPairs hand := by
-  refine ⟨?_, hfixed, pairs, hpairs, ?_⟩
+  refine ⟨?_, hfixed, ?_⟩
   · intro tile
     change hand.counts tile ≤ 4
     rw [hcounts, sevenPairsCompletionCounts]
     split <;> omega
-  intro tile
-  rw [hcounts, sevenPairsCompletionCounts,
-    multiset_count_fold_pairTiles]
+  constructor
+  · intro tile
+    rw [hcounts, sevenPairsCompletionCounts]
+    split <;> simp
+  · have hfilter :
+        Finset.univ.filter (fun tile => hand.counts tile = 2) = pairs := by
+      ext tile
+      simp [hcounts, sevenPairsCompletionCounts]
+    rw [hfilter, hpairs]
 
 lemma reachesCompletion_sevenPairs_one_draw
     (hand : Hand) (pairs : Finset Tile) (single : Tile)
