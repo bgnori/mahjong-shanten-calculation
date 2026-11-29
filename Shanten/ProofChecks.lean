@@ -18,6 +18,52 @@ Existing `native_decide` dependencies are permitted.
 
 namespace Shanten
 
+open MahjongDomain
+
+/-- The seven-pairs completion condition before the Core migration
+(`290f1ee` parent), for every hand including invalid inputs. -/
+theorem legacy_sevenPairs_complete_iff (hand : Hand) :
+    (ValidCounts hand ∧ hand.fixedMelds = 0 ∧
+      ∃ pairs : Finset Tile, pairs.card = 7 ∧
+        HasTiles hand
+          (pairs.toList.foldr (fun tile rest => pairTiles tile + rest) 0)) ↔
+      Complete .sevenPairs hand := by
+  constructor
+  · rintro ⟨valid, fixed, pairs, card, tiles⟩
+    refine ⟨valid, fixed, ?_, ?_⟩
+    · intro tile
+      rw [tiles tile, multiset_count_fold_pairTiles]
+      split <;> simp
+    · have eq : Finset.univ.filter (fun tile => hand.counts tile = 2) = pairs := by
+        ext tile
+        simp [tiles tile, multiset_count_fold_pairTiles]
+      rw [eq, card]
+  · rintro ⟨valid, fixed, shape⟩
+    let pairs := Finset.univ.filter (fun tile => hand.counts tile = 2)
+    refine ⟨valid, fixed, pairs, shape.2, ?_⟩
+    intro tile
+    rw [multiset_count_fold_pairTiles]
+    by_cases mem : tile ∈ pairs
+    · have count : hand.counts tile = 2 := (Finset.mem_filter.mp mem).2
+      simp [mem, count]
+    · have count : hand.counts tile = 0 := by
+        rcases shape.1 tile with zero | two
+        · exact zero
+        · exact False.elim (mem (Finset.mem_filter.mpr ⟨Finset.mem_univ _, two⟩))
+      simp [mem, count]
+
+/-- The thirteen-orphans completion condition before the Core migration
+(`290f1ee` parent). -/
+theorem legacy_thirteenOrphans_complete_iff (hand : Hand) :
+    (ValidCounts hand ∧ hand.fixedMelds = 0 ∧
+      ∃ pair, pair ∈ orphanKinds ∧
+        HasTiles hand (orphanTiles + Multiset.replicate 1 pair)) ↔
+      Complete .thirteenOrphans hand := by
+  rfl
+
+assert_no_sorry legacy_sevenPairs_complete_iff
+assert_no_sorry legacy_thirteenOrphans_complete_iff
+
 assert_no_sorry HandStep.validCounts
 assert_no_sorry ReachesHand.validCounts
 assert_no_sorry ReachesCompletion.exists_reachesHand
