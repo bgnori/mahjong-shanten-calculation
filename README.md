@@ -1,9 +1,15 @@
 # Mahjong Shanten Calculation
 
-Replaceable Go shanten calculator contract, version `aka37-shanten/v2`.
-This module contains types, an interface, and error categories only.
-There is no calculator, adapter, registry, dynamic loader, or validation algorithm.
-It depends only on the Go standard library, not on the parent aka37 module.
+Go shanten calculator contract and capacity-aware implementation, version
+`aka37-shanten/v2`. `CapacityCalculator` validates physical tile capacities,
+fixed-meld shapes, and hand size before calculating all applicable shapes. It
+depends only on the Go standard library, not on the parent aka37 module.
+
+The mentsu-hand implementation minimizes missing tiles over valid pair-and-set
+targets, partitioned by suit and honors. Fixed meld occupancy constrains each
+target tile kind to the four-copy physical limit; kans count as one set while
+occupying all four tiles. `cmd/hand-snapshot-shanten` provides the JSON batch
+interface used by the Tenhou DB loader.
 
 User-facing documentation for the contract, domain terminology, and Lean model
 is indexed in [docs/](docs/README.md).
@@ -90,13 +96,12 @@ The module is intended to be referenced from aka37 at `modules/shanten` as a Git
 submodule. Clone/update it with `git submodule update --init --recursive`.
 Git submodules pin source commits; they do not add Go `require` or `replace`
 directives. Consumers can depend on `github.com/bgnori/mahjong-shanten-calculation` at a chosen
-module version. The parent does not import it until an adapter is implemented.
-The source repository is public; no private-module Go configuration is required.
+module version. The source repository is public; no private-module Go configuration is required.
 
-The host supplies a `Calculator` instance to its consumers. Backend-specific
-types and errors remain behind the adapter. There is no Go `plugin` ABI or
-general analysis registry in this contract. Future analysis modules can follow
-this pattern with their own typed contracts.
+The host can supply a `CapacityCalculator` as its `Calculator` implementation.
+Backend-specific types and errors remain behind the adapter. There is no Go
+`plugin` ABI or general analysis registry in this contract. Future analysis
+modules can follow this pattern with their own typed contracts.
 
 Breaking changes to input meaning, result meaning, or interface signatures
 require a new contract version and appropriate Go module versioning.
@@ -114,8 +119,8 @@ go test ./...
 go vet ./...
 ```
 
-These compile/check the contract only; numerical conformance tests belong to a
-future calculator or adapter implementation.
+These check the contract and implementation, including validation, complete
+hands for all three shapes, fixed-kan handling, and physical-copy capacity.
 
 [GitHub Actions](.github/workflows/checks.yml) runs these Go checks and `lake build`
 on every push and pull request, and supports manual runs. The Go job installs the
