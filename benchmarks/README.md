@@ -57,6 +57,29 @@
 `lake update` やキャッシュ削除は行わない。Linux、Python 3、Leanが必要。
 `LEAN_NUM_THREADS` は測定時に固定する。次の制限値は操作例であり、性能目標ではない。
 
+### ネイティブ実行でのLean・Go比較
+
+既存の実験的な色別DPと増分版を、同一のJSON入力でGo `CapacityCalculator`と
+比較できる。両者は未証明の実装であり、一致は仕様一致の証明ではない。
+合成入力は牌の物理IDを重複なく選び、13・14枚相当とチー・ポン・暗槓を含む。
+デフォルトは固定面子0〜4組を均等に含む。`--fixed-melds 0`は門前のみを測る。
+
+```sh
+lake build shanten-fast-experiment
+go build -o /tmp/hand-snapshot-shanten ./cmd/hand-snapshot-shanten
+python3 benchmarks/compare_native.py --go /tmp/hand-snapshot-shanten
+python3 benchmarks/compare_native.py --go /tmp/hand-snapshot-shanten --fixed-melds 0
+python3 -m unittest discover -s benchmarks -p 'test_*.py'
+```
+
+各試行は同じ1000手を1プロセスで処理し、起動・JSON入出力・入力検査・3形状の
+計算を含む経過時間を手数で割る。起動時間は控除しない。結果の全列を全実装・
+全反復で比較し、途中の失敗や不一致を除外せず終了する。`--count`・`--repeat`・
+`--seed`で条件を変更できる。合成分布の結果は実牌譜分布の性能保証ではない。
+`shanten-fast-experiment`は比較専用で、公開calculatorやloaderの計算経路を変更しない。
+
+### 既存の計測手順
+
 ```sh
 export LEAN_NUM_THREADS=2
 lake build Shanten.Experimental.TileDP Shanten.Experimental.IncrementalSuitDP

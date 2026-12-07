@@ -1,0 +1,94 @@
+import Lean
+import Shanten.Experimental.IncrementalSuitDP
+import Shanten.Capacity.SevenPairsAndThirteenOrphans
+import MahjongDomain.Tile37
+
+open Lean MahjongDomain Shanten Shanten.Capacity
+
+def parseTile (code : Nat) : Except String Tile :=
+  if h : code < 37 then .ok (Tile37.ofIndex ⟨code, h⟩).normalized
+  else .error s!"tile code {code} outside 0..36"
+
+def parseMeld (value : Json) : Except String FixedMeld := do
+  let kind ← value.getObjValAs? String "call_kind"
+  let codes ← value.getObjValAs? (Array Nat) "tile37_codes"
+  let tiles ← codes.toList.mapM parseTile
+  let some first := tiles.head?
+    | throw "empty meld"
+  let first := tiles.foldl
+    (fun lowest tile => if tile.index.val < lowest.index.val then tile else lowest) first
+  let meld ← match kind with
+    | "chi" =>
+        match first with
+        | .suited suit rank =>
+            if h : rank.val < 7 then
+              pure (.meld (.shuntsu ⟨suit, ⟨rank.val, h⟩⟩))
+            else throw "invalid chi start"
+        | .honor _ => throw "chi starts with honor"
+    | "pon" => pure (.meld (.koutsu first))
+    | "closed_kan" | "open_kan" | "added_kan" => pure (.kan first)
+    | _ => throw s!"unsupported meld kind {kind}"
+  if decide (Multiset.ofList tiles = meld.tiles) then pure meld
+  else throw "invalid meld composition"
+
+def parseRequest (value : Json) : Except String (List FixedMeld × Shanten.Hand) := do
+  let codes ← value.getObjValAs? (Array Nat) "standing_tile37_codes"
+  let melds ← value.getObjValAs? (Array Json) "fixed_melds"
+  let meldCodes ← melds.mapM fun meld => meld.getObjValAs? (Array Nat) "tile37_codes"
+  let mut counts := Array.replicate 37 0
+  for code in codes ++ meldCodes.flatten do
+    let _ ← parseTile code
+    let next := counts[code]! + 1
+    let capacity := if code == 0 || code == 10 || code == 20 then 1
+      else if code == 5 || code == 15 || code == 25 then 3 else 4
+    if next > capacity then throw s!"tile37 code {code} exceeds physical capacity"
+    counts := counts.set! code next
+  let standing ← codes.toList.mapM parseTile
+  let fixed ← melds.toList.mapM parseMeld
+  let hand : Shanten.Hand := { counts := TileCounts.ofList standing, fixedMelds := fixed.length }
+  if fixed.length > 4 || !(standing.length + 3 * fixed.length == 13 ||
+      standing.length + 3 * fixed.length == 14) then
+    throw "invalid hand size"
+  if !(Tile.all.all fun tile => hand.counts tile + (fixedTiles fixed).count tile <= 4) then
+    throw "invalid tile capacity"
+  return (fixed, hand)
+
+def resultJson (algorithm : String) (fixed : List FixedMeld)
+    (hand : Shanten.Hand) : Except String Json := do
+  let mentsuResult ← match algorithm with
+    | "incremental" => pure (Shanten.Experimental.IncrementalSuitDP.minimumSearch fixed hand)
+    | "suit" => pure (Shanten.Experimental.SuitDP.minimumSearch fixed hand)
+    | _ => throw s!"unknown algorithm: {algorithm}"
+  let some mentsu := mentsuResult
+    | throw "no capacity-valid mentsu target"
+  let seven := sevenPairsSearch hand
+  let orphans := thirteenOrphansSearch hand
+  return Json.mkObj [
+    ("mentsu_hand_shanten", toJson mentsu),
+    ("seven_pairs_applicable", toJson seven.isSome),
+    ("seven_pairs_shanten", match seven with | some n => toJson n | none => Json.null),
+    ("thirteen_orphans_applicable", toJson orphans.isSome),
+    ("thirteen_orphans_shanten", match orphans with | some n => toJson n | none => Json.null)
+  ]
+
+def evaluate (algorithm : String) (value : Json) : Except String Json := do
+  if algorithm != "incremental" && algorithm != "suit" then
+    throw s!"unknown algorithm: {algorithm}"
+  let snapshots ← value.getObjValAs? (Array Json) "snapshots"
+  let results ← snapshots.mapM fun request => do
+    let (fixed, hand) ← parseRequest request
+    resultJson algorithm fixed hand
+  return Json.mkObj [("snapshots", Json.arr results)]
+
+def main (args : List String) : IO UInt32 := do
+  let algorithm := match args with
+    | [value] => value
+    | _ => ""
+  let input ← (← IO.getStdin).readToEnd
+  match Json.parse input >>= evaluate algorithm with
+  | .ok result =>
+      IO.println result.compress
+      return 0
+  | .error error =>
+      IO.eprintln s!"fast shanten experiment failed: {error}"
+      return 1

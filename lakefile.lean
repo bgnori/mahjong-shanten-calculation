@@ -11,3 +11,6 @@ require mahjongDomain from "../mahjong-domain-core"
 
 @[default_target]
 lean_lib Shanten
+
+lean_exe «shanten-fast-experiment» where
+  root := `FastShantenMain
