@@ -1,5 +1,6 @@
 import Lean
 import Shanten.Experimental.IncrementalSuitDP
+import Shanten.Experimental.CachedSuitDP
 import Shanten.Capacity.SevenPairsAndThirteenOrphans
 import MahjongDomain.Tile37
 
@@ -53,12 +54,7 @@ def parseRequest (value : Json) : Except String (List FixedMeld × Shanten.Hand)
     throw "invalid tile capacity"
   return (fixed, hand)
 
-def resultJson (algorithm : String) (fixed : List FixedMeld)
-    (hand : Shanten.Hand) : Except String Json := do
-  let mentsuResult ← match algorithm with
-    | "incremental" => pure (Shanten.Experimental.IncrementalSuitDP.minimumSearch fixed hand)
-    | "suit" => pure (Shanten.Experimental.SuitDP.minimumSearch fixed hand)
-    | _ => throw s!"unknown algorithm: {algorithm}"
+def resultJson (mentsuResult : Option Int) (hand : Shanten.Hand) : Except String Json := do
   let some mentsu := mentsuResult
     | throw "no capacity-valid mentsu target"
   let seven := sevenPairsSearch hand
@@ -72,12 +68,31 @@ def resultJson (algorithm : String) (fixed : List FixedMeld)
   ]
 
 def evaluate (algorithm : String) (value : Json) : Except String Json := do
-  if algorithm != "incremental" && algorithm != "suit" then
+  if algorithm != "incremental" && algorithm != "suit" && algorithm != "cached-suit" then
     throw s!"unknown algorithm: {algorithm}"
   let snapshots ← value.getObjValAs? (Array Json) "snapshots"
-  let results ← snapshots.mapM fun request => do
+  let mut results := #[]
+  let mut cache : Shanten.Experimental.CachedSuitDP.Cache := {}
+  for request in snapshots do
     let (fixed, hand) ← parseRequest request
-    resultJson algorithm fixed hand
+    let mentsuResult ← if algorithm == "cached-suit" then do
+      let (nextCache, result) := Shanten.Experimental.CachedSuitDP.minimumSearch cache fixed hand
+      cache := nextCache
+      pure result
+    else if algorithm == "suit" then
+      pure (Shanten.Experimental.SuitDP.minimumSearch fixed hand)
+    else
+      pure (Shanten.Experimental.IncrementalSuitDP.minimumSearch fixed hand)
+    results := results.push (← resultJson mentsuResult hand)
+  if algorithm == "cached-suit" then
+    return Json.mkObj [
+      ("snapshots", Json.arr results),
+      ("cache", Json.mkObj [
+        ("hits", toJson cache.hits),
+        ("misses", toJson cache.misses),
+        ("entries", toJson cache.entries.size)
+      ])
+    ]
   return Json.mkObj [("snapshots", Json.arr results)]
 
 def main (args : List String) : IO UInt32 := do

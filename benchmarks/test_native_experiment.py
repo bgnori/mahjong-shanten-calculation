@@ -3,6 +3,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from compare_native import synthetic_requests
+
 
 EXECUTABLE = (
     Path(__file__).resolve().parents[1]
@@ -37,13 +39,36 @@ class NativeExperimentTests(unittest.TestCase):
             }
             for tile in (30, 31)
         ]
-        for algorithm in ("suit", "incremental"):
+        for algorithm in ("suit", "incremental", "cached-suit"):
             result = self.invoke(algorithm, requests)
             self.assertEqual(result.returncode, 0, result.stderr)
             rows = json.loads(result.stdout)["snapshots"]
             self.assertEqual([row["mentsu_hand_shanten"] for row in rows], [1, 0])
             self.assertTrue(all(not row["seven_pairs_applicable"] for row in rows))
             self.assertTrue(all(not row["thirteen_orphans_applicable"] for row in rows))
+
+    def test_cached_results_reuse_rotated_suits(self):
+        codes = [1, 2, 3, 4, 0, 6, 11, 12, 22, 25, 30, 31, 32]
+        rotated = [(code + 10) % 30 if code < 30 else code for code in codes]
+        requests = [
+            {"standing_tile37_codes": tiles, "fixed_melds": []}
+            for tiles in (codes, rotated)
+        ]
+        result = self.invoke("cached-suit", requests)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["snapshots"][0], payload["snapshots"][1])
+        self.assertEqual(payload["cache"], {"hits": 4, "misses": 4, "entries": 4})
+
+    def test_cache_respects_fixed_capacity_and_meld_count(self):
+        requests = synthetic_requests(100, 82671, None)
+        cached = self.invoke("cached-suit", requests + requests)
+        baseline = self.invoke("suit", requests + requests)
+        self.assertEqual(cached.returncode, 0, cached.stderr)
+        self.assertEqual(baseline.returncode, 0, baseline.stderr)
+        payload = json.loads(cached.stdout)
+        self.assertEqual(payload["snapshots"], json.loads(baseline.stdout)["snapshots"])
+        self.assertGreaterEqual(payload["cache"]["hits"], len(requests) * 4)
 
     def test_rejects_multiple_red_fives(self):
         request = {
