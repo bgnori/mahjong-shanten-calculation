@@ -10,6 +10,10 @@ EXECUTABLE = (
     Path(__file__).resolve().parents[1]
     / ".lake/build/bin/shanten-fast-experiment"
 )
+CONTRACT_EXECUTABLE = (
+    Path(__file__).resolve().parents[1]
+    / ".lake/build/bin/hand-snapshot-shanten"
+)
 
 
 @unittest.skipUnless(EXECUTABLE.is_file(), "build shanten-fast-experiment first")
@@ -97,3 +101,42 @@ class NativeExperimentTests(unittest.TestCase):
         result = self.invoke("unknown", [])
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unknown algorithm", result.stderr)
+
+    @unittest.skipUnless(CONTRACT_EXECUTABLE.is_file(), "build hand-snapshot-shanten first")
+    def test_contract_cli_matches_cached_batch(self):
+        requests = synthetic_requests(50, 82671, None)
+        requests += requests
+        expected = self.invoke("cached-suit", requests)
+        result = subprocess.run(
+            [str(CONTRACT_EXECUTABLE)],
+            input=json.dumps({"snapshots": requests}),
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(expected.returncode, 0, expected.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "contract_version": "aka37-shanten/v2",
+            "snapshots": json.loads(expected.stdout)["snapshots"],
+        })
+
+    @unittest.skipUnless(CONTRACT_EXECUTABLE.is_file(), "build hand-snapshot-shanten first")
+    def test_contract_cli_rejects_invalid_input(self):
+        result = subprocess.run(
+            [str(CONTRACT_EXECUTABLE)],
+            input=json.dumps({"snapshots": [{
+                "standing_tile37_codes": [0, 0, 1, 2, 3, 11, 12, 13, 21, 22, 23, 30, 31],
+                "fixed_melds": [],
+            }]}),
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("physical capacity", result.stderr)
+
+    @unittest.skipUnless(CONTRACT_EXECUTABLE.is_file(), "build hand-snapshot-shanten first")
+    def test_contract_cli_rejects_arguments(self):
+        result = subprocess.run(
+            [str(CONTRACT_EXECUTABLE), "unexpected"],
+            input='{"snapshots":[]}', capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("takes no arguments", result.stderr)

@@ -14,3 +14,6 @@ lean_lib Shanten
 
 lean_exe «shanten-fast-experiment» where
   root := `FastShantenMain
+
+lean_exe «hand-snapshot-shanten» where
+  root := `HandSnapshotShantenMain

@@ -65,7 +65,7 @@
 デフォルトは固定面子0〜4組を均等に含む。`--fixed-melds 0`は門前のみを測る。
 
 ```sh
-lake build shanten-fast-experiment
+lake build shanten-fast-experiment hand-snapshot-shanten
 go build -o /tmp/hand-snapshot-shanten ./cmd/hand-snapshot-shanten
 python3 benchmarks/compare_native.py --go /tmp/hand-snapshot-shanten
 python3 benchmarks/compare_native.py --go /tmp/hand-snapshot-shanten --fixed-melds 0
@@ -76,7 +76,8 @@ python3 -m unittest discover -s benchmarks -p 'test_*.py'
 計算を含む経過時間を手数で割る。起動時間は控除しない。結果の全列を全実装・
 全反復で比較し、途中の失敗や不一致を除外せず終了する。`--count`・`--repeat`・
 `--seed`で条件を変更できる。合成分布の結果は実牌譜分布の性能保証ではない。
-`shanten-fast-experiment`は比較専用で、公開calculatorやloaderの計算経路を変更しない。
+`shanten-fast-experiment`は比較専用。別の`hand-snapshot-shanten`が同じ実験的
+色別DPとキャッシュを使い、loader向けの契約JSONを返す。
 `cached-suit`は実験用の色別DPキャッシュで、1プロセス内のバッチに限り共有する。
 容量制限・追い出し・事前注入はなく、一般の仕様一致は未証明である。
 実牌譜の連続入力を用いた試験は[測定記録](../docs/project/SHANTEN_LEAN4_PERFORMANCE.md#実牌譜による色別キャッシュの試験2026-12-07)を参照。

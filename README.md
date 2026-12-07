@@ -8,8 +8,11 @@ depends only on the Go standard library, not on the parent aka37 module.
 The mentsu-hand implementation minimizes missing tiles over valid pair-and-set
 targets, partitioned by suit and honors. Fixed meld occupancy constrains each
 target tile kind to the four-copy physical limit; kans count as one set while
-occupying all four tiles. `cmd/hand-snapshot-shanten` provides the JSON batch
-interface used by the Tenhou DB loader.
+occupying all four tiles. `cmd/hand-snapshot-shanten` provides a Go JSON batch
+interface. The Tenhou DB loader defaults to the Lean `hand-snapshot-shanten`
+executable, which uses cached experimental suit DP and the same JSON contract.
+The experimental DP and its cache do not yet have a general equivalence proof.
+Build it with `lake build hand-snapshot-shanten`.
 
 User-facing documentation for the contract, domain terminology, and Lean model
 is indexed in [docs/](docs/README.md).
