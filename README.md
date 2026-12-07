@@ -12,7 +12,10 @@ occupying all four tiles. `cmd/hand-snapshot-shanten` provides a Go JSON batch
 interface. The Tenhou DB loader defaults to the Lean `hand-snapshot-shanten`
 executable, which uses cached experimental suit DP and the same JSON contract.
 The experimental DP and its cache do not yet have a general equivalence proof.
-Build it with `lake build hand-snapshot-shanten`.
+Build it with `lake build hand-snapshot-shanten`. With no arguments it accepts
+one batch JSON document. With `--jsonl` it accepts and returns one batch per line;
+each batch starts with an empty suit cache, and invalid input terminates the
+process with an error.
 
 User-facing documentation for the contract, domain terminology, and Lean model
 is indexed in [docs/](docs/README.md).

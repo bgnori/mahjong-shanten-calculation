@@ -139,4 +139,35 @@ class NativeExperimentTests(unittest.TestCase):
             input='{"snapshots":[]}', capture_output=True, text=True, check=False,
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("takes no arguments", result.stderr)
+        self.assertIn("accepts only --jsonl", result.stderr)
+
+    @unittest.skipUnless(CONTRACT_EXECUTABLE.is_file(), "build hand-snapshot-shanten first")
+    def test_contract_cli_jsonl_returns_one_result_per_batch(self):
+        requests = synthetic_requests(3, 82671, None)
+        batches = [requests[:2], requests[2:], []]
+        result = subprocess.run(
+            [str(CONTRACT_EXECUTABLE), "--jsonl"],
+            input="".join(json.dumps({"snapshots": batch}) + "\n" for batch in batches),
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), len(batches))
+        for line, batch in zip(lines, batches, strict=True):
+            separate = subprocess.run(
+                [str(CONTRACT_EXECUTABLE)], input=json.dumps({"snapshots": batch}),
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(separate.returncode, 0, separate.stderr)
+            self.assertEqual(json.loads(line), json.loads(separate.stdout))
+
+    @unittest.skipUnless(CONTRACT_EXECUTABLE.is_file(), "build hand-snapshot-shanten first")
+    def test_contract_cli_jsonl_fails_on_invalid_batch(self):
+        result = subprocess.run(
+            [str(CONTRACT_EXECUTABLE), "--jsonl"],
+            input='{"snapshots":[]}\nnot-json\n{"snapshots":[]}\n',
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(result.stdout.splitlines()), 1)
+        self.assertIn("hand snapshot shanten calculation failed", result.stderr)
