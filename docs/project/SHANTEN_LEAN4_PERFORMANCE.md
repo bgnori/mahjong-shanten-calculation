@@ -18,7 +18,7 @@ workspaceの天鳳XML archiveから辞書順に均等に3件を選択し、イ�
 同一牌姿の重複も除かない。4席・全局でキャッシュを共有する。
 各試行で新プロセスを起動し、3形状の全出力が色別DP、キャッシュ付き色別DP、
 増分DP、Goで一致した。再生・測定の手順はworkspace側の
-`tools/tenhou-parser-db-loader/README.md`を参照。
+`mahjong-game-recording-db/tools/tenhou-parser-db-loader/README.md`を参照。
 
 Linux x86_64、Intel Core i5-4690、Lean 4.35.0、Go 1.26.4、
 cgroup CPU割当2 CPU相当・メモリ上限6 GiB。共有環境で、shantenの基底は
