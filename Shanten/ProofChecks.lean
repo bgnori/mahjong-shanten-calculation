@@ -183,5 +183,6 @@ assert_no_sorry Experimental.SuitDP.shuntsuTiles_eq_rankTiles
 assert_no_sorry Experimental.SuitDP.shuntsuCandidates_tiles
 assert_no_sorry Experimental.SuitDP.shuntsuCarry_step
 assert_no_sorry Experimental.SuitDP.localChoice_coreStep
+assert_no_sorry Experimental.SuitDP.carryTiles_card_of_twoRanks
 
 end Shanten

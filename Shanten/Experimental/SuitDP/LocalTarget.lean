@@ -305,6 +305,26 @@ theorem localChoice_coreStep (suit : Suit) (start : Fin 7)
         (starts + previous + older + 3 * triplet) (2 * head)
         (Tile.suited suit (ShuntsuStart.firstRank start))]
 
+/-- Tile multiset contributed by sequence starts before the current scan position. -/
+def carryTiles : List Tile → Nat → Nat → Multiset Tile
+  | [], _, _ => 0
+  | [tile], previous, older => Multiset.replicate (previous + older) tile
+  | tile :: next :: _, previous, older =>
+      Multiset.replicate (previous + older) tile +
+        Multiset.replicate previous next
+
+theorem carryTiles_card_of_twoRanks (tiles : List Tile) (previous older : Nat)
+    (hLength : 2 ≤ tiles.length) :
+    (carryTiles tiles previous older).card = 2 * previous + older := by
+  cases tiles with
+  | nil => simp at hLength
+  | cons tile rest =>
+      cases rest with
+      | nil => simp at hLength
+      | cons next rest =>
+          simp [carryTiles, Multiset.card_add, Multiset.card_replicate]
+          omega
+
 /-- If sequences are forbidden, every target is represented by triplets and at most
     one pair from the shared Core domain model. -/
 theorem LocalTarget.toCoreDecomposition {hand : Hand} {occupied : Multiset Tile}
