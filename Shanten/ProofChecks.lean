@@ -179,6 +179,7 @@ assert_no_sorry Experimental.SuitDP.scanReachable_iff_localTarget
 assert_no_sorry Experimental.SuitDP.localCosts_positional_minimum
 assert_no_sorry Experimental.SuitDP.LocalTarget.materialize
 assert_no_sorry Experimental.SuitDP.LocalTarget.toCoreDecomposition
+assert_no_sorry Experimental.SuitDP.LocalTarget.toCoreOfRegion
 assert_no_sorry Experimental.SuitDP.shuntsuTiles_eq_rankTiles
 assert_no_sorry Experimental.SuitDP.shuntsuCandidates_tiles
 assert_no_sorry Experimental.SuitDP.shuntsuCarry_step
