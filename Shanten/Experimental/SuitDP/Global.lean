@@ -2,6 +2,7 @@ module
 
 public import Shanten.Experimental.SuitDP.Reverse
 public import Shanten.Capacity.Search
+public import Shanten.Experimental.CachedSuitDP
 
 @[expose] public section
 
@@ -365,3 +366,17 @@ theorem minimumSearch_eq_capacity_search
     rfl
 
 end Shanten.Experimental.SuitDP
+
+namespace Shanten.Experimental.CachedSuitDP
+
+/-- Correctness for an empty cache and for caches returned by earlier searches. -/
+theorem minimumSearch_eq_capacity_search {cache : Cache}
+    {fixed : List Shanten.Capacity.FixedMeld} {hand : Hand}
+    (sound : cache.Sound) (valid : Shanten.Capacity.ValidHand fixed hand) :
+    (minimumSearch cache fixed hand).1.Sound ∧
+    (minimumSearch cache fixed hand).2 =
+      Shanten.Capacity.generalMentsuHandMinimumSearch fixed hand := by
+  obtain ⟨hSound, hValue⟩ := minimumSearch_sound cache fixed hand sound
+  exact ⟨hSound, hValue.trans (SuitDP.minimumSearch_eq_capacity_search valid)⟩
+
+end Shanten.Experimental.CachedSuitDP
