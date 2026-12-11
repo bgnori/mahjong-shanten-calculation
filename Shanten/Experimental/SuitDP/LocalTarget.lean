@@ -166,6 +166,38 @@ private theorem tripletCandidates_tiles (tile : Tile) (count : Nat) (hcount : co
       simp [MentsuCandidateList.tiles, MentsuCandidate.tiles,
         MentsuCandidate.orderedTiles, Multiset.replicate]
 
+theorem shuntsuTiles_eq_rankTiles (suit : Suit) (start : Fin 7) :
+    Shuntsu.tiles ⟨suit, start⟩ =
+      Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.firstRank start)) +
+      Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.middleRank start)) +
+      Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.lastRank start)) := by
+  ext tile
+  change Multiset.count tile
+      (Tile.suited suit (ShuntsuStart.firstRank start) ::ₘ
+        Tile.suited suit (ShuntsuStart.middleRank start) ::ₘ
+        Tile.suited suit (ShuntsuStart.lastRank start) ::ₘ 0) =
+    Multiset.count tile
+      (Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.firstRank start)) +
+        Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.middleRank start)) +
+        Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.lastRank start)))
+  simp [Multiset.count_cons, Multiset.count_replicate, eq_comm]
+
+theorem shuntsuCandidates_tiles (suit : Suit) (start : Fin 7) (count : Nat) :
+    MentsuCandidateList.tiles (List.replicate count (.shuntsu ⟨suit, start⟩)) =
+      Multiset.replicate count (Tile.suited suit (ShuntsuStart.firstRank start)) +
+      Multiset.replicate count (Tile.suited suit (ShuntsuStart.middleRank start)) +
+      Multiset.replicate count (Tile.suited suit (ShuntsuStart.lastRank start)) := by
+  induction count with
+  | zero => simp [MentsuCandidateList.tiles]
+  | succ count ih =>
+      rw [List.replicate_succ]
+      change Shuntsu.tiles ⟨suit, start⟩ +
+        MentsuCandidateList.tiles (List.replicate count (.shuntsu ⟨suit, start⟩)) = _
+      rw [shuntsuTiles_eq_rankTiles, ih]
+      simp only [Multiset.replicate_succ, Multiset.replicate_zero, Multiset.cons_zero]
+      simp only [← Multiset.singleton_add]
+      ac_rfl
+
 /-- If sequences are forbidden, every target is represented by triplets and at most
     one pair from the shared Core domain model. -/
 theorem LocalTarget.toCoreDecomposition {hand : Hand} {occupied : Multiset Tile}
