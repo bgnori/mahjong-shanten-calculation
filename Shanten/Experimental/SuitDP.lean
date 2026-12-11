@@ -543,13 +543,34 @@ theorem Frontier.initial_represents (maxMelds : Nat) (hMax : maxMelds ≤ 4) :
 
 def scanCosts (hand : Hand) (occupied : Multiset Tile)
     (tiles : List Tile) (canStart : Nat → Tile → Bool) (maxMelds : Nat) :
-    Array (Option Nat) := Id.run do
+    Array (Option Nat) :=
   let frontier := scanFrontier hand occupied canStart maxMelds tiles 0 Frontier.initial
-  let mut result : Array (Option Nat) := Array.replicate 10 none
-  for melds in [:maxMelds + 1] do
-    for pair in [:2] do
-      result := result.set! (melds * 2 + pair) frontier.costs[stateIndex melds pair 0 0]!
-  return result
+  Array.ofFn fun index : Fin 10 =>
+    let melds := index.val / 2
+    if melds ≤ maxMelds then frontier.costs[stateIndex melds (index.val % 2) 0 0]!
+    else none
+
+theorem scanCosts_minimum (hand : Hand) (occupied : Multiset Tile)
+    (tiles : List Tile) (canStart : Nat → Tile → Bool) (maxMelds melds pair : Nat)
+    (hMax : maxMelds ≤ 4) (hMelds : melds ≤ maxMelds) (hPair : pair ≤ 1) :
+    IsMinimumCost
+      (scanReachable hand occupied canStart maxMelds tiles 0
+        (fun key cost => (key, cost) = (startKey, 0)) ⟨melds, pair, 0, 0⟩)
+      (scanCosts hand occupied tiles canStart maxMelds)[melds * 2 + pair]! := by
+  have hStart : ∀ key cost, (key, cost) = (startKey, 0) → key.Bounded maxMelds := by
+    rintro key _ he
+    rw [(Prod.mk.inj he).1]
+    exact ⟨Nat.zero_le _, by decide, by decide, by decide⟩
+  have h := scanFrontier_represents hand occupied canStart maxMelds tiles 0 Frontier.initial
+    (Frontier.initial_represents maxMelds hMax) hMax hStart
+  have hDiv : (melds * 2 + pair) / 2 = melds := by omega
+  have hMod : (melds * 2 + pair) % 2 = pair := by omega
+  have hIndex : melds * 2 + pair < (scanCosts hand occupied tiles canStart maxMelds).size := by
+    simp only [scanCosts, Array.size_ofFn]
+    omega
+  rw [getElem!_pos (scanCosts hand occupied tiles canStart maxMelds) _ hIndex]
+  simpa [scanCosts, hDiv, hMod, hMelds, StateKey.index] using
+    h.minimum ⟨melds, pair, 0, 0⟩ ⟨hMelds, hPair, Nat.zero_le _, Nat.zero_le _⟩
 
 def localCosts (hand : Hand) (occupied : Multiset Tile)
     (tiles : List Tile) (sequences : Bool) (maxMelds : Nat) :

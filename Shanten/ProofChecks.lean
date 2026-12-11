@@ -5,7 +5,7 @@ public import Shanten.ThirteenOrphans
 public import Shanten.Bounds
 public import Shanten.Capacity
 public import Shanten.Input37
-public import Shanten.Experimental.SuitDP
+public import Shanten.Experimental.SuitDP.LocalTarget
 public import Mathlib.Util.AssertNoSorry
 
 @[expose] public section
@@ -174,5 +174,9 @@ assert_no_sorry Experimental.SuitDP.incomingCosts_minimum_iff
 assert_no_sorry Experimental.SuitDP.advance_represents
 assert_no_sorry Experimental.SuitDP.scanFrontier_represents
 assert_no_sorry Experimental.SuitDP.Frontier.initial_represents
+assert_no_sorry Experimental.SuitDP.scanCosts_minimum
+assert_no_sorry Experimental.SuitDP.scanReachable_iff_localTarget
+assert_no_sorry Experimental.SuitDP.localCosts_positional_minimum
+assert_no_sorry Experimental.SuitDP.LocalTarget.materialize
 
 end Shanten
