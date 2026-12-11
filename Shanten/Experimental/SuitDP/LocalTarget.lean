@@ -26,6 +26,23 @@ inductive LocalTarget (hand : Hand) (occupied : Multiset Tile)
         (starts + triplet + melds) (head + heads)
         ((starts + previous + older + 3 * triplet + 2 * head - hand.counts tile) + missing)
 
+theorem LocalTarget.nil_indices {hand : Hand} {occupied : Multiset Tile}
+    {canStart : Nat → Tile → Bool} {position previous older melds heads missing : Nat}
+    (h : LocalTarget hand occupied canStart [] position previous older melds heads missing) :
+    previous = 0 ∧ older = 0 ∧ melds = 0 ∧ heads = 0 ∧ missing = 0 := by
+  cases h
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+theorem LocalTarget.singleton_previous_eq_zero {hand : Hand} {occupied : Multiset Tile}
+    {canStart : Nat → Tile → Bool} {tile : Tile}
+    {position previous older melds heads missing : Nat}
+    (h : LocalTarget hand occupied canStart [tile] position previous older melds heads missing) :
+    previous = 0 := by
+  cases h with
+  | cons hStart hTriplet hCapacity tail =>
+      cases tail
+      rfl
+
 /-- A finished scan is exactly a positional target added to an initial reachable prefix.
     Bounds on the final totals imply the corresponding bounds at every prefix. -/
 theorem scanReachable_iff_localTarget (hand : Hand) (occupied : Multiset Tile)
@@ -324,6 +341,14 @@ theorem carryTiles_card_of_twoRanks (tiles : List Tile) (previous older : Nat)
       | cons next rest =>
           simp [carryTiles, Multiset.card_add, Multiset.card_replicate]
           omega
+
+theorem carryTiles_singleton_eq_older {hand : Hand} {occupied : Multiset Tile}
+    {canStart : Nat → Tile → Bool} {tile : Tile}
+    {position previous older melds heads missing : Nat}
+    (h : LocalTarget hand occupied canStart [tile] position previous older melds heads missing) :
+    carryTiles [tile] previous older = Multiset.replicate older tile := by
+  have hPrevious := LocalTarget.singleton_previous_eq_zero h
+  simp [carryTiles, hPrevious]
 
 /-- If sequences are forbidden, every target is represented by triplets and at most
     one pair from the shared Core domain model. -/
