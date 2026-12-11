@@ -5,6 +5,7 @@ public import Shanten.ThirteenOrphans
 public import Shanten.Bounds
 public import Shanten.Capacity
 public import Shanten.Input37
+public import Shanten.Experimental.SuitDP
 public import Mathlib.Util.AssertNoSorry
 
 @[expose] public section
@@ -163,5 +164,12 @@ assert_no_sorry Capacity.isShapeShanten_zero_iff_exists_fixedContextWait
 assert_no_sorry Capacity.complete_mentsuHand_iff_of_four_fixed
 assert_no_sorry Input37.normalizedHand_counts_cast
 assert_no_sorry Input37.validateAndNormalize_valid
+assert_no_sorry Experimental.SuitDP.stateIndex_lt_250
+assert_no_sorry Experimental.SuitDP.stateIndex_injective
+assert_no_sorry Experimental.SuitDP.minInsert_away
+assert_no_sorry Experimental.SuitDP.choice_legal_iff
+assert_no_sorry Experimental.SuitDP.Choice.nextKey_bounds
+assert_no_sorry Experimental.SuitDP.minInsert_preserves_minimum
+assert_no_sorry Experimental.SuitDP.incomingCosts_minimum_iff
 
 end Shanten
