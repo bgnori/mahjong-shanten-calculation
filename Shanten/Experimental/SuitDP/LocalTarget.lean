@@ -180,7 +180,7 @@ theorem shuntsuTiles_eq_rankTiles (suit : Suit) (start : Fin 7) :
       (Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.firstRank start)) +
         Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.middleRank start)) +
         Multiset.replicate 1 (Tile.suited suit (ShuntsuStart.lastRank start)))
-  simp [Multiset.count_cons, Multiset.count_replicate, eq_comm]
+  simp [Multiset.count_cons]
 
 theorem shuntsuCandidates_tiles (suit : Suit) (start : Fin 7) (count : Nat) :
     MentsuCandidateList.tiles (List.replicate count (.shuntsu ⟨suit, start⟩)) =
@@ -228,6 +228,82 @@ theorem shuntsuCarry_step (suit : Suit) (start : Fin 7)
       rw [← Multiset.replicate_add starts previous
           (Tile.suited suit (ShuntsuStart.middleRank start))]
       simp [Nat.add_assoc]
+
+/-- One positional DP choice has the same tile multiset as its Core components
+    plus the sequences carried into the next two ranks. -/
+theorem localChoice_coreStep (suit : Suit) (start : Fin 7)
+    (starts previous older triplet head : Nat)
+    (hTriplet : triplet ≤ 1) (hHead : head ≤ 1) :
+    MentsuCandidateList.tiles (List.replicate starts (.shuntsu ⟨suit, start⟩)) +
+        MentsuCandidateList.tiles
+          (List.replicate triplet (.koutsu (Tile.suited suit (ShuntsuStart.firstRank start))) ) +
+        (if head = 1 then
+          Pair.tiles ⟨Tile.suited suit (ShuntsuStart.firstRank start)⟩ else 0) +
+        Multiset.replicate (previous + older)
+          (Tile.suited suit (ShuntsuStart.firstRank start)) +
+        Multiset.replicate previous (Tile.suited suit (ShuntsuStart.middleRank start)) =
+      Multiset.replicate (starts + previous + older + 3 * triplet + 2 * head)
+          (Tile.suited suit (ShuntsuStart.firstRank start)) +
+        Multiset.replicate (starts + previous)
+          (Tile.suited suit (ShuntsuStart.middleRank start)) +
+        Multiset.replicate starts (Tile.suited suit (ShuntsuStart.lastRank start)) := by
+  have hPair :
+      (if head = 1 then
+        Pair.tiles ⟨Tile.suited suit (ShuntsuStart.firstRank start)⟩ else 0) =
+        Multiset.replicate (2 * head)
+          (Tile.suited suit (ShuntsuStart.firstRank start)) := by
+    cases head with
+    | zero => simp
+    | succ head =>
+        have : head = 0 := by omega
+        subst head
+        simp [Pair.tiles_eq_replicate]
+  calc
+    _ =
+        (MentsuCandidateList.tiles
+            (List.replicate starts (.shuntsu ⟨suit, start⟩)) +
+          Multiset.replicate (previous + older)
+            (Tile.suited suit (ShuntsuStart.firstRank start)) +
+          Multiset.replicate previous
+            (Tile.suited suit (ShuntsuStart.middleRank start))) +
+          MentsuCandidateList.tiles
+            (List.replicate triplet
+              (.koutsu (Tile.suited suit (ShuntsuStart.firstRank start)))) +
+          (if head = 1 then
+            Pair.tiles ⟨Tile.suited suit (ShuntsuStart.firstRank start)⟩ else 0) := by
+      ac_rfl
+    _ =
+        (Multiset.replicate (starts + previous + older)
+            (Tile.suited suit (ShuntsuStart.firstRank start)) +
+          Multiset.replicate (starts + previous)
+            (Tile.suited suit (ShuntsuStart.middleRank start)) +
+          Multiset.replicate starts
+            (Tile.suited suit (ShuntsuStart.lastRank start))) +
+          Multiset.replicate (3 * triplet)
+            (Tile.suited suit (ShuntsuStart.firstRank start)) +
+          Multiset.replicate (2 * head)
+            (Tile.suited suit (ShuntsuStart.firstRank start)) := by
+      rw [shuntsuCarry_step,
+        tripletCandidates_tiles (Tile.suited suit (ShuntsuStart.firstRank start))
+          triplet hTriplet, hPair]
+    _ =
+        (Multiset.replicate (starts + previous + older)
+            (Tile.suited suit (ShuntsuStart.firstRank start)) +
+          Multiset.replicate (3 * triplet)
+            (Tile.suited suit (ShuntsuStart.firstRank start))) +
+          Multiset.replicate (2 * head)
+            (Tile.suited suit (ShuntsuStart.firstRank start)) +
+          Multiset.replicate (starts + previous)
+            (Tile.suited suit (ShuntsuStart.middleRank start)) +
+          Multiset.replicate starts
+            (Tile.suited suit (ShuntsuStart.lastRank start)) := by
+      ac_rfl
+    _ = _ := by
+      rw [← Multiset.replicate_add (starts + previous + older) (3 * triplet)
+        (Tile.suited suit (ShuntsuStart.firstRank start))]
+      rw [← Multiset.replicate_add
+        (starts + previous + older + 3 * triplet) (2 * head)
+        (Tile.suited suit (ShuntsuStart.firstRank start))]
 
 /-- If sequences are forbidden, every target is represented by triplets and at most
     one pair from the shared Core domain model. -/
