@@ -176,7 +176,7 @@ theorem LocalTarget.materialize {hand : Hand} {occupied : Multiset Tile}
             Finset.sum_ite_eq', Finset.mem_univ, ite_true]
         _ = _ := by rw [hMissing]
 
-private theorem candidateTiles_append (left right : List MentsuCandidate) :
+theorem candidateTiles_append (left right : List MentsuCandidate) :
     MentsuCandidateList.tiles (left ++ right) =
       MentsuCandidateList.tiles left + MentsuCandidateList.tiles right := by
   induction left with

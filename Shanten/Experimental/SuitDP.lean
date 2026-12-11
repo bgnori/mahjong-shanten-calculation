@@ -7,8 +7,8 @@ public import Shanten.Capacity.Basic
 /-!
 # Experimental suit-by-suit mentsu calculation
 
-This implementation assumes a separately validated 13- or 14-tile-equivalent
-input. Its equivalence to the capacity-aware specification is not yet proved.
+This implementation assumes a separately validated input. Its equivalence to the
+capacity-aware reference search is proved in `Shanten.Experimental.SuitDP.Global`.
 -/
 
 namespace Shanten.Experimental.SuitDP
@@ -747,7 +747,7 @@ theorem combine_minimum (left right : Array (Option Nat)) (maxMelds melds heads 
         exact ⟨lb + rb, ⟨lm, lp, rm, rp, lb, rb, hm, hp, hLCell, hRCell, rfl⟩,
           Nat.add_le_add (hL.2 lc hl) (hR.2 rc hr)⟩
 
-/-- Experimental: requires valid input and has no specification-equivalence proof yet. -/
+/-- Experimental uncached search; assumes a valid fixed context. -/
 def minimumSearch (fixed : List FixedMeld) (hand : Hand) : Option Int := Id.run do
   let maxMelds := 4 - hand.fixedMelds
   let occupied := fixedTiles fixed
