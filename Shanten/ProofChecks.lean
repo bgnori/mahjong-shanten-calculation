@@ -187,5 +187,6 @@ assert_no_sorry Experimental.SuitDP.carryTiles_card_of_twoRanks
 assert_no_sorry Experimental.SuitDP.LocalTarget.nil_indices
 assert_no_sorry Experimental.SuitDP.LocalTarget.singleton_previous_eq_zero
 assert_no_sorry Experimental.SuitDP.carryTiles_singleton_eq_older
+assert_no_sorry Experimental.SuitDP.carryTiles_card_of_localTarget
 
 end Shanten

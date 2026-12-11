@@ -350,6 +350,24 @@ theorem carryTiles_singleton_eq_older {hand : Hand} {occupied : Multiset Tile}
   have hPrevious := LocalTarget.singleton_previous_eq_zero h
   simp [carryTiles, hPrevious]
 
+theorem carryTiles_card_of_localTarget {hand : Hand} {occupied : Multiset Tile}
+    {canStart : Nat → Tile → Bool} {tiles : List Tile}
+    {position previous older melds heads missing : Nat}
+    (h : LocalTarget hand occupied canStart tiles position previous older melds heads missing) :
+    (carryTiles tiles previous older).card = 2 * previous + older := by
+  cases tiles with
+  | nil =>
+      obtain ⟨hPrevious, hOlder, _, _, _⟩ := LocalTarget.nil_indices h
+      simp [carryTiles, hPrevious, hOlder]
+  | cons tile rest =>
+      cases rest with
+      | nil =>
+          have hPrevious := LocalTarget.singleton_previous_eq_zero h
+          simp [carryTiles, hPrevious]
+      | cons next rest =>
+          apply carryTiles_card_of_twoRanks
+          simp
+
 /-- If sequences are forbidden, every target is represented by triplets and at most
     one pair from the shared Core domain model. -/
 theorem LocalTarget.toCoreDecomposition {hand : Hand} {occupied : Multiset Tile}
