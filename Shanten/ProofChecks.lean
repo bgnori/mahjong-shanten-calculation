@@ -181,5 +181,6 @@ assert_no_sorry Experimental.SuitDP.LocalTarget.materialize
 assert_no_sorry Experimental.SuitDP.LocalTarget.toCoreDecomposition
 assert_no_sorry Experimental.SuitDP.shuntsuTiles_eq_rankTiles
 assert_no_sorry Experimental.SuitDP.shuntsuCandidates_tiles
+assert_no_sorry Experimental.SuitDP.shuntsuCarry_step
 
 end Shanten

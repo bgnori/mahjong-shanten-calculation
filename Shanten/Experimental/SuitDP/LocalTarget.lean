@@ -198,6 +198,37 @@ theorem shuntsuCandidates_tiles (suit : Suit) (start : Fin 7) (count : Nat) :
       simp only [← Multiset.singleton_add]
       ac_rfl
 
+/-- A sequence start advances the two incoming carries by one rank. -/
+theorem shuntsuCarry_step (suit : Suit) (start : Fin 7)
+    (starts previous older : Nat) :
+    MentsuCandidateList.tiles (List.replicate starts (.shuntsu ⟨suit, start⟩)) +
+        Multiset.replicate (previous + older)
+          (Tile.suited suit (ShuntsuStart.firstRank start)) +
+        Multiset.replicate previous (Tile.suited suit (ShuntsuStart.middleRank start)) =
+      Multiset.replicate (starts + previous + older)
+          (Tile.suited suit (ShuntsuStart.firstRank start)) +
+        Multiset.replicate (starts + previous)
+          (Tile.suited suit (ShuntsuStart.middleRank start)) +
+        Multiset.replicate starts (Tile.suited suit (ShuntsuStart.lastRank start)) := by
+  rw [shuntsuCandidates_tiles]
+  calc
+    _ =
+        (Multiset.replicate starts (Tile.suited suit (ShuntsuStart.firstRank start)) +
+          Multiset.replicate (previous + older)
+            (Tile.suited suit (ShuntsuStart.firstRank start))) +
+          (Multiset.replicate starts (Tile.suited suit (ShuntsuStart.middleRank start)) +
+            Multiset.replicate previous
+              (Tile.suited suit (ShuntsuStart.middleRank start))) +
+          Multiset.replicate starts
+            (Tile.suited suit (ShuntsuStart.lastRank start)) := by
+      ac_rfl
+    _ = _ := by
+      rw [← Multiset.replicate_add starts (previous + older)
+          (Tile.suited suit (ShuntsuStart.firstRank start))]
+      rw [← Multiset.replicate_add starts previous
+          (Tile.suited suit (ShuntsuStart.middleRank start))]
+      simp [Nat.add_assoc]
+
 /-- If sequences are forbidden, every target is represented by triplets and at most
     one pair from the shared Core domain model. -/
 theorem LocalTarget.toCoreDecomposition {hand : Hand} {occupied : Multiset Tile}
