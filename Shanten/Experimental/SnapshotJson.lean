@@ -2,8 +2,7 @@ module
 
 public import Lean
 public import Shanten.Experimental.IncrementalSuitDP
-public import Shanten.Experimental.CachedSuitDP
-public import Shanten.Capacity.SevenPairsAndThirteenOrphans
+public import Shanten.SnapshotSearch
 public import MahjongDomain.Tile37
 
 @[expose] public section
@@ -60,11 +59,11 @@ def parseRequest (value : Json) : Except String (List FixedMeld × Shanten.Hand)
     throw "invalid tile capacity"
   return (fixed, hand)
 
-def resultJson (mentsuResult : Option Int) (hand : Shanten.Hand) : Except String Json := do
-  let some mentsu := mentsuResult
+def resultJson (values : SnapshotSearch.Values) : Except String Json := do
+  let some mentsu := values.mentsu
     | throw "no capacity-valid mentsu target"
-  let seven := sevenPairsSearch hand
-  let orphans := thirteenOrphansSearch hand
+  let seven := values.sevenPairs
+  let orphans := values.thirteenOrphans
   return Json.mkObj [
     ("mentsu_hand_shanten", toJson mentsu),
     ("seven_pairs_applicable", toJson seven.isSome),
@@ -79,18 +78,19 @@ def evaluate (algorithm : String) (value : Json) : Except String Json := do
     throw s!"unknown algorithm: {algorithm}"
   let snapshots ← value.getObjValAs? (Array Json) "snapshots"
   let mut results := #[]
-  let mut cache : Shanten.Experimental.CachedSuitDP.Cache := {}
+  let mut cache : SnapshotSearch.Cache := {}
   for request in snapshots do
     let (fixed, hand) ← parseRequest request
-    let mentsuResult ← if algorithm == "cached-suit" || algorithm == "cached-suit-contract" then do
-      let (nextCache, result) := Shanten.Experimental.CachedSuitDP.minimumSearch cache fixed hand
+    let values ← if algorithm == "cached-suit" || algorithm == "cached-suit-contract" then do
+      let (nextCache, result) := SnapshotSearch.evaluate cache fixed hand
       cache := nextCache
       pure result
     else if algorithm == "suit" then
-      pure (Shanten.Experimental.SuitDP.minimumSearch fixed hand)
+      pure (SnapshotSearch.Values.ofMentsu (Shanten.Experimental.SuitDP.minimumSearch fixed hand) hand)
     else
-      pure (Shanten.Experimental.IncrementalSuitDP.minimumSearch fixed hand)
-    results := results.push (← resultJson mentsuResult hand)
+      pure (SnapshotSearch.Values.ofMentsu
+        (Shanten.Experimental.IncrementalSuitDP.minimumSearch fixed hand) hand)
+    results := results.push (← resultJson values)
   if algorithm == "cached-suit" then
     return Json.mkObj [
       ("snapshots", Json.arr results),

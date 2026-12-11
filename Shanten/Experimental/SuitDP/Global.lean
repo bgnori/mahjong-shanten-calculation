@@ -1,8 +1,8 @@
 module
 
 public import Shanten.Experimental.SuitDP.Reverse
-public import Shanten.Capacity.Search
-public import Shanten.Experimental.CachedSuitDP
+public import Shanten.Capacity.Overall
+public import Shanten.SnapshotSearch
 
 @[expose] public section
 
@@ -380,3 +380,19 @@ theorem minimumSearch_eq_capacity_search {cache : Cache}
   exact ⟨hSound, hValue.trans (SuitDP.minimumSearch_eq_capacity_search valid)⟩
 
 end Shanten.Experimental.CachedSuitDP
+
+namespace Shanten.SnapshotSearch
+
+/-- The in-process snapshot entry preserves the cache invariant and all three
+    reference results, including inapplicable shapes. -/
+theorem evaluate_eq_shapeSearch {cache : Cache} {fixed : List Capacity.FixedMeld} {hand : Hand}
+    (sound : cache.Sound) (valid : Capacity.ValidHand fixed hand) :
+    let result := evaluate cache fixed hand
+    result.1.Sound ∧
+    result.2.mentsu = Capacity.shapeSearch fixed hand .mentsuHand ∧
+    result.2.sevenPairs = Capacity.shapeSearch fixed hand .sevenPairs ∧
+    result.2.thirteenOrphans = Capacity.shapeSearch fixed hand .thirteenOrphans := by
+  obtain ⟨hSound, hValue⟩ := Experimental.CachedSuitDP.minimumSearch_eq_capacity_search sound valid
+  exact ⟨hSound, hValue, rfl, rfl⟩
+
+end Shanten.SnapshotSearch
