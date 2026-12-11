@@ -198,17 +198,20 @@ theorem LocalTarget.ofCoreOfRegion (hand : Hand) (occupied : Multiset Tile)
   rw [(h.materialize (regionTiles_nodup suit)).2.2.2]
   exact h
 
+def CoreRegionCosts (hand : Hand) (occupied : Multiset Tile)
+    (suit : Option Suit) (melds heads missing : Nat) : Prop :=
+  ∃ (pair : Option Pair) (candidates : List MentsuCandidate),
+    let target := pair.elim 0 Pair.tiles + MentsuCandidateList.tiles candidates
+    candidates.length = melds ∧ (pair.isSome = true ↔ heads = 1) ∧
+    (∀ tile ∈ target, tile ∈ regionTiles suit) ∧
+    (∀ tile ∈ regionTiles suit, target.count tile + occupied.count tile ≤ copiesPerTile) ∧
+    countDeficit hand.counts (TileCounts.ofMultiset target) = missing
+
 /-- Each regional cell is the minimum deficit of capacity-valid Core targets. -/
 theorem localCosts_core_minimum (hand : Hand) (occupied : Multiset Tile)
     (suit : Option Suit) (maxMelds melds heads : Nat)
     (hMax : maxMelds ≤ 4) (hMelds : melds ≤ maxMelds) (hHeads : heads ≤ 1) :
-    IsMinimumCost
-      (fun missing => ∃ (pair : Option Pair) (candidates : List MentsuCandidate),
-        let target := pair.elim 0 Pair.tiles + MentsuCandidateList.tiles candidates
-        candidates.length = melds ∧ (pair.isSome = true ↔ heads = 1) ∧
-        (∀ tile ∈ target, tile ∈ regionTiles suit) ∧
-        (∀ tile ∈ regionTiles suit, target.count tile + occupied.count tile ≤ copiesPerTile) ∧
-        countDeficit hand.counts (TileCounts.ofMultiset target) = missing)
+    IsMinimumCost (CoreRegionCosts hand occupied suit melds heads)
       (localCosts hand occupied (regionTiles suit) suit.isSome maxMelds)[melds * 2 + heads]! := by
   refine (congrArg (fun costs => IsMinimumCost costs _) ?_).mp
     (localCosts_positional_minimum hand occupied (regionTiles suit) suit.isSome
@@ -229,5 +232,53 @@ theorem localCosts_core_minimum (hand : Hand) (occupied : Multiset Tile)
     have hPair : (if pair.isSome then 1 else 0) = heads := by
       cases pair <;> simp at hp ⊢ <;> omega
     exact ⟨_, by simpa only [hm, hPair, hd] using h⟩
+
+private theorem foldRegionalCosts_minimum (hand : Hand) (occupied : Multiset Tile)
+    (maxMelds : Nat) (hMax : maxMelds ≤ 4) (regions : List (Option Suit))
+    (table : Array (Option Nat)) (costs : Nat → Nat → Nat → Prop)
+    (hTable : ∀ m p, m ≤ maxMelds → p ≤ 1 → IsMinimumCost (costs m p) table[m * 2 + p]!) :
+    ∀ m p, m ≤ maxMelds → p ≤ 1 →
+      IsMinimumCost
+        ((regions.foldl (fun left suit =>
+          CombinedCosts left (CoreRegionCosts hand occupied suit)) costs) m p)
+        (regions.foldl (fun left suit =>
+          combine left (localCosts hand occupied (regionTiles suit) suit.isSome maxMelds)
+            maxMelds) table)[m * 2 + p]! := by
+  induction regions generalizing table costs with
+  | nil => exact hTable
+  | cons suit rest ih =>
+    apply ih
+    intro m p hm hp
+    exact combine_minimum _ _ maxMelds m p hMax hm hp hTable
+      (fun m p hm hp => localCosts_core_minimum hand occupied suit maxMelds m p hMax hm hp)
+
+def CoreRegionsCosts (hand : Hand) (occupied : Multiset Tile)
+    (regions : List (Option Suit)) : Nat → Nat → Nat → Prop :=
+  regions.foldl (fun left suit => CombinedCosts left (CoreRegionCosts hand occupied suit))
+    (fun m p c => m = 0 ∧ p = 0 ∧ c = 0)
+
+/-- The uncached search computes the minimum over four regional Core targets with
+    the required combined meld and head counts. -/
+theorem minimumSearch_core_regions (fixed : List Shanten.Capacity.FixedMeld) (hand : Hand) :
+    ∃ result : Option Nat,
+      IsMinimumCost (CoreRegionsCosts hand (Shanten.Capacity.fixedTiles fixed)
+        (Suit.all.map some ++ [none]) (4 - hand.fixedMelds) 1) result ∧
+      minimumSearch fixed hand = result.map (fun missing => (missing : Int) - 1) := by
+  let maxMelds := 4 - hand.fixedMelds
+  let initial := (Array.replicate 10 (none : Option Nat)).set! 0 (some 0)
+  have hMax : maxMelds ≤ 4 := Nat.sub_le ..
+  have hInit (m p : Nat) (hm : m ≤ maxMelds) (hp : p ≤ 1) :
+      IsMinimumCost (fun c => m = 0 ∧ p = 0 ∧ c = 0) initial[m * 2 + p]! := by
+    have hi : m * 2 + p < 10 := by omega
+    by_cases hz : m * 2 + p = 0
+    · have hm0 : m = 0 := by omega
+      have hp0 : p = 0 := by omega
+      subst m p
+      simp [initial, IsMinimumCost]
+    · simp [initial, Ne.symm hz, hi, IsMinimumCost]
+      omega
+  have h := foldRegionalCosts_minimum hand (Shanten.Capacity.fixedTiles fixed) maxMelds hMax
+    (Suit.all.map some ++ [none]) initial _ hInit maxMelds 1 (Nat.le_refl _) (Nat.le_refl _)
+  exact ⟨_, h, rfl⟩
 
 end Shanten.Experimental.SuitDP

@@ -172,6 +172,26 @@ def IsMinimumCost (costs : Nat → Prop) : Option Nat → Prop
   | none => ∀ cost, ¬ costs cost
   | some best => costs best ∧ ∀ cost, costs cost → best ≤ cost
 
+private theorem minimum_iff_of_dominates {kept all : Nat → Prop} (result : Option Nat)
+    (included : ∀ total, kept total → all total)
+    (dominates : ∀ total, all total → ∃ cheaper, kept cheaper ∧ cheaper ≤ total) :
+    IsMinimumCost kept result ↔ IsMinimumCost all result := by
+  cases result with
+  | none =>
+    exact ⟨fun h total hAll => by
+      obtain ⟨cheaper, hKept, _⟩ := dominates total hAll
+      exact h cheaper hKept, fun h total hKept => h total (included total hKept)⟩
+  | some best =>
+    constructor
+    · rintro ⟨hBest, hLower⟩
+      refine ⟨included best hBest, fun total hAll => ?_⟩
+      obtain ⟨cheaper, hKept, hLe⟩ := dominates total hAll
+      exact (hLower cheaper hKept).trans hLe
+    · rintro ⟨hBest, hLower⟩
+      obtain ⟨cheaper, hKept, hLe⟩ := dominates best hBest
+      have hEq := Nat.le_antisymm hLe (hLower cheaper (included cheaper hKept))
+      exact ⟨hEq ▸ hKept, fun total hTotal => hLower total (included total hTotal)⟩
+
 theorem minInsert_preserves_minimum {costs : Nat → Prop} {table : Array (Option Nat)}
     {index : Nat} (hIndex : index < table.size)
     (hMin : IsMinimumCost costs table[index]!) (value : Nat) :
@@ -231,21 +251,7 @@ theorem incomingCosts_minimum_iff
       rw [hEntry] at hBest
       exact ⟨_, ⟨key, choice, best, hEntry, hLegal, hNext, rfl⟩,
         Nat.add_le_add_right (hBest.2 cost hCost) _⟩
-  cases result with
-  | none =>
-    exact ⟨fun h total hAll => by
-      obtain ⟨cheaper, hKept, _⟩ := dominates total hAll
-      exact h cheaper hKept, fun h total hKept => h total (included total hKept)⟩
-  | some best =>
-    constructor
-    · rintro ⟨hBest, hLower⟩
-      refine ⟨included best hBest, fun total hAll => ?_⟩
-      obtain ⟨cheaper, hKept, hLe⟩ := dominates total hAll
-      exact (hLower cheaper hKept).trans hLe
-    · rintro ⟨hBest, hLower⟩
-      obtain ⟨cheaper, hKept, hLe⟩ := dominates best hBest
-      have hEq := Nat.le_antisymm hLe (hLower cheaper (included cheaper hKept))
-      exact ⟨hEq ▸ hKept, fun total hTotal => hLower total (included total hTotal)⟩
+  exact minimum_iff_of_dominates result included dominates
 
 @[inline] def foldRange (stop : Nat) (init : α) (f : α → Nat → α) : α :=
   forIn (m := Id) ([:stop] : Std.Legacy.Range) init fun i acc => pure (.yield (f acc i))
@@ -579,22 +585,167 @@ def localCosts (hand : Hand) (occupied : Multiset Tile)
     (fun position _ => sequences && position + 2 < tiles.length) maxMelds
 
 def combine (left right : Array (Option Nat)) (maxMelds : Nat) :
-    Array (Option Nat) := Id.run do
-  let mut result : Array (Option Nat) := Array.replicate 10 none
-  for leftMelds in [:maxMelds + 1] do
-    for leftPair in [:2] do
+    Array (Option Nat) :=
+  foldRange (maxMelds + 1) (Array.replicate 10 none) fun result leftMelds =>
+    foldRange 2 result fun result leftPair =>
       match left[leftMelds * 2 + leftPair]! with
-      | none => pure ()
+      | none => result
       | some leftCost =>
-          for rightMelds in [:maxMelds + 1 - leftMelds] do
-            for rightPair in [:2 - leftPair] do
-              match right[rightMelds * 2 + rightPair]! with
-              | none => pure ()
-              | some rightCost =>
-                  result := minInsert result
-                    ((leftMelds + rightMelds) * 2 + leftPair + rightPair)
-                    (leftCost + rightCost)
-  return result
+        foldRange (maxMelds + 1 - leftMelds) result fun result rightMelds =>
+          foldRange (2 - leftPair) result fun result rightPair =>
+            match right[rightMelds * 2 + rightPair]! with
+            | none => result
+            | some rightCost =>
+              minInsert result ((leftMelds + rightMelds) * 2 + leftPair + rightPair)
+                (leftCost + rightCost)
+
+/-- Costs obtained by splitting the required melds and heads between two regions. -/
+def CombinedCosts (left right : Nat → Nat → Nat → Prop) (melds heads cost : Nat) : Prop :=
+  ∃ lm lp rm rp lc rc,
+    lm + rm = melds ∧ lp + rp = heads ∧ left lm lp lc ∧ right rm rp rc ∧ lc + rc = cost
+
+private def combineEntries (left right : Array (Option Nat)) (maxMelds : Nat) :
+    List (Nat × Nat) :=
+  (List.range (maxMelds + 1)).flatMap fun lm =>
+    (List.range 2).flatMap fun lp =>
+      match left[lm * 2 + lp]! with
+      | none => []
+      | some lc =>
+        (List.range (maxMelds + 1 - lm)).flatMap fun rm =>
+          (List.range (2 - lp)).filterMap fun rp =>
+            right[rm * 2 + rp]!.map fun rc => ((lm + rm) * 2 + lp + rp, lc + rc)
+
+private theorem combine_eq_foldEntries (left right : Array (Option Nat)) (maxMelds : Nat) :
+    combine left right maxMelds =
+      (combineEntries left right maxMelds).foldl
+        (fun acc entry => minInsert acc entry.1 entry.2) (Array.replicate 10 none) := by
+  simp only [combine, combineEntries, foldRange_eq, List.foldl_flatMap]
+  congr 1
+  funext acc lm
+  congr 1
+  funext acc lp
+  cases hl : left[lm * 2 + lp]! with
+  | none => rfl
+  | some lc =>
+    simp only [List.foldl_flatMap, List.foldl_filterMap]
+    congr 1
+    funext acc rm
+    congr 1
+    funext acc rp
+    cases right[rm * 2 + rp]! <;> rfl
+
+private theorem mem_combineEntries (left right : Array (Option Nat)) (maxMelds index cost : Nat) :
+    (index, cost) ∈ combineEntries left right maxMelds ↔
+      ∃ lm lp rm rp lc rc,
+        lm ≤ maxMelds ∧ lp ≤ 1 ∧ rm < maxMelds + 1 - lm ∧ rp < 2 - lp ∧
+        left[lm * 2 + lp]! = some lc ∧ right[rm * 2 + rp]! = some rc ∧
+        (lm + rm) * 2 + lp + rp = index ∧ lc + rc = cost := by
+  simp only [combineEntries, List.mem_flatMap, List.mem_range]
+  constructor
+  · rintro ⟨lm, hlm, lp, hlp, hm⟩
+    cases hl : left[lm * 2 + lp]! with
+    | none => simp [hl] at hm
+    | some lc =>
+      simp only [hl, List.mem_flatMap, List.mem_range, List.mem_filterMap,
+        Option.map_eq_some_iff, Prod.mk.injEq] at hm
+      obtain ⟨rm, hrm, rp, hrp, rc, hr, hi, hc⟩ := hm
+      exact ⟨lm, lp, rm, rp, lc, rc, by omega, by omega, hrm, hrp, hl, hr, hi, hc⟩
+  · rintro ⟨lm, lp, rm, rp, lc, rc, hlm, hlp, hrm, hrp, hl, hr, hi, hc⟩
+    refine ⟨lm, by omega, lp, by omega, ?_⟩
+    simp only [hl, List.mem_flatMap, List.mem_range, List.mem_filterMap,
+      Option.map_eq_some_iff, Prod.mk.injEq]
+    exact ⟨rm, hrm, rp, hrp, rc, hr, hi, hc⟩
+
+private theorem foldEntries_minimum (entries : List (Nat × Nat)) (table : Array (Option Nat))
+    (index : Nat) {costs : Nat → Prop}
+    (hMin : IsMinimumCost costs table[index]!)
+    (hEntries : ∀ entry ∈ entries, entry.1 < table.size) :
+    IsMinimumCost (fun cost => costs cost ∨ (index, cost) ∈ entries)
+      (entries.foldl (fun acc entry => minInsert acc entry.1 entry.2) table)[index]! := by
+  induction entries generalizing table costs with
+  | nil => simpa using hMin
+  | cons entry rest ih =>
+    obtain ⟨i, value⟩ := entry
+    have hStep : IsMinimumCost (fun cost => costs cost ∨ (index, cost) = (i, value))
+        (minInsert table i value)[index]! := by
+      by_cases hEq : index = i
+      · subst index
+        simpa using minInsert_preserves_minimum (hEntries (i, value) (by simp)) hMin value
+      · simpa [minInsert_away _ _ _ _ hEq, hEq] using hMin
+    have hSize : (minInsert table i value).size = table.size := by
+      unfold minInsert
+      split <;> simp
+    have hTail := ih (minInsert table i value) hStep
+      (fun entry hm => hSize ▸ hEntries entry (List.mem_cons_of_mem _ hm))
+    simpa [List.foldl_cons, List.mem_cons, or_assoc, eq_comm] using hTail
+
+private theorem combine_entries_minimum (left right : Array (Option Nat))
+    (maxMelds melds heads : Nat) (hMax : maxMelds ≤ 4) (hMelds : melds ≤ maxMelds)
+    (hHeads : heads ≤ 1) :
+    IsMinimumCost
+      (CombinedCosts (fun m p c => left[m * 2 + p]! = some c)
+        (fun m p c => right[m * 2 + p]! = some c) melds heads)
+      (combine left right maxMelds)[melds * 2 + heads]! := by
+  rw [combine_eq_foldEntries]
+  have hInit : IsMinimumCost (fun _ => False)
+      (Array.replicate 10 (none : Option Nat))[melds * 2 + heads]! := by
+    have hi : melds * 2 + heads < 10 := by omega
+    simp [hi, IsMinimumCost]
+  have hEntries : ∀ entry ∈ combineEntries left right maxMelds,
+      entry.1 < (Array.replicate 10 (none : Option Nat)).size := by
+    rintro ⟨index, cost⟩ hm
+    obtain ⟨lm, lp, rm, rp, lc, rc, hlm, hlp, hrm, hrp, _, _, hi, _⟩ :=
+      (mem_combineEntries left right maxMelds index cost).mp hm
+    simp only [Array.size_replicate]
+    omega
+  have hFold := foldEntries_minimum (combineEntries left right maxMelds)
+    (Array.replicate 10 none) (melds * 2 + heads) hInit hEntries
+  refine (congrArg (fun costs => IsMinimumCost costs _) ?_).mp hFold
+  funext cost
+  apply propext
+  simp only [false_or, mem_combineEntries, CombinedCosts]
+  constructor
+  · rintro ⟨lm, lp, rm, rp, lc, rc, hlm, hlp, hrm, hrp, hl, hr, hi, hc⟩
+    exact ⟨lm, lp, rm, rp, lc, rc, by omega, by omega, hl, hr, hc⟩
+  · rintro ⟨lm, lp, rm, rp, lc, rc, hm, hp, hl, hr, hc⟩
+    exact ⟨lm, lp, rm, rp, lc, rc, by omega, by omega, by omega, by omega, hl, hr, by omega, hc⟩
+
+/-- The executable merge computes the minimum over all valid splits, not just
+    the splits whose input witnesses happen to be stored in the two tables. -/
+theorem combine_minimum (left right : Array (Option Nat)) (maxMelds melds heads : Nat)
+    {leftCosts rightCosts : Nat → Nat → Nat → Prop}
+    (hMax : maxMelds ≤ 4) (hMelds : melds ≤ maxMelds) (hHeads : heads ≤ 1)
+    (hLeft : ∀ m p, m ≤ maxMelds → p ≤ 1 →
+      IsMinimumCost (leftCosts m p) left[m * 2 + p]!)
+    (hRight : ∀ m p, m ≤ maxMelds → p ≤ 1 →
+      IsMinimumCost (rightCosts m p) right[m * 2 + p]!) :
+    IsMinimumCost (CombinedCosts leftCosts rightCosts melds heads)
+      (combine left right maxMelds)[melds * 2 + heads]! := by
+  apply (minimum_iff_of_dominates _ ?_ ?_).mp
+    (combine_entries_minimum left right maxMelds melds heads hMax hMelds hHeads)
+  · rintro cost ⟨lm, lp, rm, rp, lc, rc, hm, hp, hl, hr, hc⟩
+    have hL := hLeft lm lp (by omega) (by omega)
+    have hR := hRight rm rp (by omega) (by omega)
+    rw [hl] at hL
+    rw [hr] at hR
+    exact ⟨lm, lp, rm, rp, lc, rc, hm, hp, hL.1, hR.1, hc⟩
+  · rintro cost ⟨lm, lp, rm, rp, lc, rc, hm, hp, hl, hr, rfl⟩
+    have hL := hLeft lm lp (by omega) (by omega)
+    have hR := hRight rm rp (by omega) (by omega)
+    cases hLCell : left[lm * 2 + lp]! with
+    | none =>
+      rw [hLCell] at hL
+      exact (hL lc hl).elim
+    | some lb =>
+      rw [hLCell] at hL
+      cases hRCell : right[rm * 2 + rp]! with
+      | none =>
+        rw [hRCell] at hR
+        exact (hR rc hr).elim
+      | some rb =>
+        rw [hRCell] at hR
+        exact ⟨lb + rb, ⟨lm, lp, rm, rp, lb, rb, hm, hp, hLCell, hRCell, rfl⟩,
+          Nat.add_le_add (hL.2 lc hl) (hR.2 rc hr)⟩
 
 /-- Experimental: requires valid input and has no specification-equivalence proof yet. -/
 def minimumSearch (fixed : List FixedMeld) (hand : Hand) : Option Int := Id.run do
