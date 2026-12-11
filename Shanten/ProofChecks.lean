@@ -5,7 +5,7 @@ public import Shanten.ThirteenOrphans
 public import Shanten.Bounds
 public import Shanten.Capacity
 public import Shanten.Input37
-public import Shanten.Experimental.SuitDP.LocalTarget
+public import Shanten.Experimental.SuitDP.Reverse
 public import Mathlib.Util.AssertNoSorry
 
 @[expose] public section
@@ -180,6 +180,8 @@ assert_no_sorry Experimental.SuitDP.localCosts_positional_minimum
 assert_no_sorry Experimental.SuitDP.LocalTarget.materialize
 assert_no_sorry Experimental.SuitDP.LocalTarget.toCoreDecomposition
 assert_no_sorry Experimental.SuitDP.LocalTarget.toCoreOfRegion
+assert_no_sorry Experimental.SuitDP.LocalTarget.ofCoreOfRegion
+assert_no_sorry Experimental.SuitDP.localCosts_core_minimum
 assert_no_sorry Experimental.SuitDP.shuntsuTiles_eq_rankTiles
 assert_no_sorry Experimental.SuitDP.shuntsuCandidates_tiles
 assert_no_sorry Experimental.SuitDP.shuntsuCarry_step

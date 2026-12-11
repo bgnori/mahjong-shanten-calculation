@@ -486,34 +486,35 @@ theorem LocalTarget.toCoreDecomposition {hand : Hand} {occupied : Multiset Tile}
   obtain ⟨hSupport, hCapacity, _, hDeficit⟩ := h.materialize distinct
   exact ⟨pair, candidates, hLength, hPair, hTiles, hSupport, hCapacity, hDeficit⟩
 
-private theorem suitedScan_geometry (suit : Suit) :
-    let tiles := List.ofFn fun rank : Rank => Tile.suited suit rank
-    ∀ offset tile rest, tiles.drop offset = tile :: rest →
-      offset + 2 < tiles.length →
-      ∃ seq : Shuntsu, ∃ suffix, tile :: rest = seq.orderedTiles ++ suffix := by
-  intro tiles offset tile rest hd hs
-  have h0 : offset < tiles.length := by omega
-  have h1 : offset + 1 < tiles.length := by omega
-  have hStart : offset < 7 := by
-    have hn : tiles.length = 9 := by simp [tiles]
-    omega
-  rw [List.drop_eq_getElem_cons h0, List.drop_eq_getElem_cons h1,
-    List.drop_eq_getElem_cons hs] at hd
-  refine ⟨⟨suit, ⟨offset, hStart⟩⟩, tiles.drop (offset + 2 + 1), ?_⟩
-  rw [← hd]
-  simp only [tiles, List.getElem_ofFn, Shuntsu.orderedTiles, ShuntsuStart.firstRank,
+def regionTiles (suit : Option Suit) : List Tile :=
+  suit.elim (List.ofFn Tile.honor) (fun s => List.ofFn fun rank : Rank => Tile.suited s rank)
+
+theorem regionTiles_drop_shuntsu (seq : Shuntsu) :
+    let tiles := regionTiles (some seq.suit)
+    tiles.drop seq.start.val = seq.orderedTiles ++ tiles.drop (seq.start.val + 3) := by
+  rcases seq with ⟨suit, start⟩
+  intro tiles
+  have hn : tiles.length = 9 := by simp [tiles, regionTiles]
+  have h0 : start.val < tiles.length := by omega
+  have h1 : start.val + 1 < tiles.length := by omega
+  have h2 : start.val + 2 < tiles.length := by omega
+  rw [List.drop_eq_getElem_cons h0, List.drop_eq_getElem_cons h1, List.drop_eq_getElem_cons h2]
+  simp only [tiles, regionTiles, Option.elim, List.getElem_ofFn, Shuntsu.orderedTiles, ShuntsuStart.firstRank,
     ShuntsuStart.middleRank, ShuntsuStart.lastRank, List.cons_append, List.nil_append]
+
+theorem regionTiles_nodup (suit : Option Suit) : (regionTiles suit).Nodup := by
+  cases suit with
+  | none => exact List.nodup_ofFn_ofInjective fun _ _ h => Tile.honor.inj h
+  | some s => exact List.nodup_ofFn_ofInjective fun _ _ h => (Tile.suited.inj h).2
 
 /-- Forward Core correspondence for the same regional scans used by `minimumSearch`. -/
 theorem LocalTarget.toCoreOfRegion {hand : Hand} {occupied : Multiset Tile}
     (suit : Option Suit) {melds heads missing : Nat} {target : Multiset Tile}
     (hHeads : heads ≤ 1)
-    (h : let tiles := suit.elim (List.ofFn Tile.honor)
-          (fun s => List.ofFn fun rank : Rank => Tile.suited s rank)
+    (h : let tiles := regionTiles suit
          LocalTarget hand occupied (fun pos _ => suit.isSome && pos + 2 < tiles.length)
            tiles 0 0 0 melds heads missing target) :
-    let tiles := suit.elim (List.ofFn Tile.honor)
-      (fun s => List.ofFn fun rank : Rank => Tile.suited s rank)
+    let tiles := regionTiles suit
     ∃ pair : Option Pair, ∃ candidates : List MentsuCandidate,
       candidates.length = melds ∧ (pair.isSome = true ↔ heads = 1) ∧
       pair.elim 0 Pair.tiles + MentsuCandidateList.tiles candidates = target ∧
@@ -522,13 +523,15 @@ theorem LocalTarget.toCoreOfRegion {hand : Hand} {occupied : Multiset Tile}
       countDeficit hand.counts (TileCounts.ofMultiset target) = missing := by
   cases suit with
   | none =>
-    apply h.toCoreDecomposition (List.nodup_ofFn_ofInjective (fun _ _ h => Tile.honor.inj h))
-      hHeads
+    apply h.toCoreDecomposition (regionTiles_nodup none) hHeads
     simp
   | some suit =>
-    apply h.toCoreDecomposition (List.nodup_ofFn_ofInjective (fun _ _ h => (Tile.suited.inj h).2))
-      hHeads
+    apply h.toCoreDecomposition (regionTiles_nodup (some suit)) hHeads
     intro offset tile rest hd hs
-    exact suitedScan_geometry suit offset tile rest hd (by simpa using hs)
+    have hStart : offset < 7 := by
+      have hBound : offset + 2 < 9 := by simpa [regionTiles] using hs
+      omega
+    exact ⟨⟨suit, ⟨offset, hStart⟩⟩, _,
+      hd.symm.trans (regionTiles_drop_shuntsu ⟨suit, ⟨offset, hStart⟩⟩)⟩
 
 end Shanten.Experimental.SuitDP
