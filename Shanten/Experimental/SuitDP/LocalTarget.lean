@@ -148,4 +148,96 @@ theorem LocalTarget.materialize {hand : Hand} {occupied : Multiset Tile}
             Finset.sum_ite_eq', Finset.mem_univ, ite_true]
         _ = _ := by rw [hMissing]
 
+private theorem candidateTiles_append (left right : List MentsuCandidate) :
+    MentsuCandidateList.tiles (left ++ right) =
+      MentsuCandidateList.tiles left + MentsuCandidateList.tiles right := by
+  induction left with
+  | nil => simp [MentsuCandidateList.tiles]
+  | cons candidate rest ih => simp [MentsuCandidateList.tiles, ih, Multiset.add_assoc]
+
+private theorem tripletCandidates_tiles (tile : Tile) (count : Nat) (hcount : count ≤ 1) :
+    MentsuCandidateList.tiles (List.replicate count (.koutsu tile)) =
+      Multiset.replicate (3 * count) tile := by
+  cases count with
+  | zero => rfl
+  | succ count =>
+      have : count = 0 := by omega
+      subst count
+      simp [MentsuCandidateList.tiles, MentsuCandidate.tiles,
+        MentsuCandidate.orderedTiles, Multiset.replicate]
+
+/-- If sequences are forbidden, every target is represented by triplets and at most
+    one pair from the shared Core domain model. -/
+theorem LocalTarget.toCoreDecomposition {hand : Hand} {occupied : Multiset Tile}
+    {canStart : Nat → Tile → Bool} {tiles : List Tile}
+    {position previous older melds heads missing : Nat}
+    (h : LocalTarget hand occupied canStart tiles position previous older melds heads missing)
+    (hPrevious : previous = 0) (hOlder : older = 0)
+    (hHeads : heads ≤ 1) (hNoSequences : ∀ pos tile, canStart pos tile = false) :
+    ∃ target : Multiset Tile, ∃ pair : Option Pair, ∃ candidates : List MentsuCandidate,
+      candidates.length = melds ∧
+      pair.elim 0 Pair.tiles + MentsuCandidateList.tiles candidates = target ∧
+      target.card = 3 * melds + 2 * heads ∧
+      (pair.isSome = true ↔ heads = 1) := by
+  induction tiles generalizing position previous older melds heads missing with
+  | nil =>
+      cases h
+      refine ⟨0, none, [], by rfl, ?_, by simp, ?_⟩
+      · simp [MentsuCandidateList.tiles]
+      · simp
+  | cons tile rest ih =>
+    cases h with
+    | @cons _ _ position previous older melds heads missing starts triplet head
+        hStart hTriplet hCapacity tail =>
+      have hStarts : starts = 0 := by
+        apply hStart
+        exact hNoSequences position tile
+      subst starts
+      have hPrevious : previous = 0 := by omega
+      have hOlder : older = 0 := by omega
+      subst previous
+      subst older
+      have hHead : head = 0 ∨ head = 1 := by omega
+      rcases hHead with rfl | rfl
+      · obtain ⟨restTarget, pair, restCandidates, hLength, hTiles, hCard, hPair⟩ :=
+          ih tail rfl rfl (by omega)
+        refine ⟨Multiset.replicate (3 * triplet) tile + restTarget, pair,
+          List.replicate triplet (.koutsu tile) ++ restCandidates, ?_, ?_, ?_, ?_⟩
+        · simp [hLength]
+        · rw [candidateTiles_append, tripletCandidates_tiles tile triplet hTriplet]
+          calc
+            pair.elim 0 Pair.tiles +
+                (Multiset.replicate (3 * triplet) tile +
+                  MentsuCandidateList.tiles restCandidates) =
+                (pair.elim 0 Pair.tiles +
+                  MentsuCandidateList.tiles restCandidates) +
+                  Multiset.replicate (3 * triplet) tile := by ac_rfl
+            _ = restTarget + Multiset.replicate (3 * triplet) tile := by rw [hTiles]
+            _ = Multiset.replicate (3 * triplet) tile + restTarget := by ac_rfl
+        · simp only [Multiset.card_add, Multiset.card_replicate, hCard]
+          omega
+        · simpa using hPair
+      · have hTailHeads : heads = 0 := by omega
+        obtain ⟨restTarget, restPair, restCandidates, hLength, hTiles, hCard, hPair⟩ :=
+          ih tail rfl rfl (by omega)
+        have hRestNone : restPair = none := by
+          cases restPair with
+          | none => rfl
+          | some pair => simp [hTailHeads] at hPair
+        have hTiles' : MentsuCandidateList.tiles restCandidates = restTarget := by
+          simpa [hRestNone] using hTiles
+        refine ⟨Multiset.replicate (3 * triplet + 2) tile + restTarget, some ⟨tile⟩,
+          List.replicate triplet (.koutsu tile) ++ restCandidates, ?_, ?_, ?_,
+          by simp [hTailHeads]⟩
+        · simp [hLength]
+        · change Pair.tiles ⟨tile⟩ +
+            MentsuCandidateList.tiles
+              (List.replicate triplet (.koutsu tile) ++ restCandidates) = _
+          rw [Pair.tiles_eq_replicate, candidateTiles_append,
+            tripletCandidates_tiles tile triplet hTriplet, hTiles']
+          rw [← Multiset.add_assoc, ← Multiset.replicate_add 2 (3 * triplet) tile,
+            Nat.add_comm 2 (3 * triplet)]
+        · simp only [Multiset.card_add, Multiset.card_replicate, hCard]
+          omega
+
 end Shanten.Experimental.SuitDP

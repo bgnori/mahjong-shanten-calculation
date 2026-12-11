@@ -178,5 +178,6 @@ assert_no_sorry Experimental.SuitDP.scanCosts_minimum
 assert_no_sorry Experimental.SuitDP.scanReachable_iff_localTarget
 assert_no_sorry Experimental.SuitDP.localCosts_positional_minimum
 assert_no_sorry Experimental.SuitDP.LocalTarget.materialize
+assert_no_sorry Experimental.SuitDP.LocalTarget.toCoreDecomposition
 
 end Shanten
