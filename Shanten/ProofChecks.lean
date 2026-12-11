@@ -171,5 +171,8 @@ assert_no_sorry Experimental.SuitDP.choice_legal_iff
 assert_no_sorry Experimental.SuitDP.Choice.nextKey_bounds
 assert_no_sorry Experimental.SuitDP.minInsert_preserves_minimum
 assert_no_sorry Experimental.SuitDP.incomingCosts_minimum_iff
+assert_no_sorry Experimental.SuitDP.advance_represents
+assert_no_sorry Experimental.SuitDP.scanFrontier_represents
+assert_no_sorry Experimental.SuitDP.Frontier.initial_represents
 
 end Shanten

@@ -247,44 +247,308 @@ theorem incomingCosts_minimum_iff
       have hEq := Nat.le_antisymm hLe (hLower cheaper (included cheaper hKept))
       exact ⟨hEq ▸ hKept, fun total hTotal => hLower total (included total hTotal)⟩
 
+@[inline] def foldRange (stop : Nat) (init : α) (f : α → Nat → α) : α :=
+  forIn (m := Id) ([:stop] : Std.Legacy.Range) init fun i acc => pure (.yield (f acc i))
+
+private theorem foldRange_eq (stop : Nat) (init : α) (f : α → Nat → α) :
+    foldRange stop init f = (List.range stop).foldl f init := by
+  simp [foldRange, List.range_eq_range']
+  rfl
+
+@[inline] def foldChoices (key : StateKey) (fixed maxMelds : Nat) (canStart : Bool)
+    (init : α) (f : α → Choice → α) : α :=
+  let carried := key.previous + key.older + fixed
+  if carried ≤ copiesPerTile then
+    let available := copiesPerTile - carried
+    foldRange (startsMax key available maxMelds canStart + 1) init fun acc starts =>
+      foldRange (tripletLimit key available maxMelds starts) acc fun acc triplet =>
+        foldRange (headLimit key available starts triplet) acc fun acc head =>
+          f acc ⟨starts, triplet, head⟩
+  else init
+
+private def choices (key : StateKey) (fixed maxMelds : Nat) (canStart : Bool) : List Choice :=
+  let carried := key.previous + key.older + fixed
+  if carried ≤ copiesPerTile then
+    let available := copiesPerTile - carried
+    (List.range (startsMax key available maxMelds canStart + 1)).flatMap fun starts =>
+      (List.range (tripletLimit key available maxMelds starts)).flatMap fun triplet =>
+        (List.range (headLimit key available starts triplet)).map fun head =>
+          ⟨starts, triplet, head⟩
+  else []
+
+private theorem foldChoices_eq (key : StateKey) (fixed maxMelds : Nat) (canStart : Bool)
+    (init : α) (f : α → Choice → α) :
+    foldChoices key fixed maxMelds canStart init f =
+      (choices key fixed maxMelds canStart).foldl f init := by
+  simp only [foldChoices, choices]
+  split <;> simp [foldRange_eq, List.foldl_flatMap, List.foldl_map]
+
+private theorem mem_choices_iff (key : StateKey) (fixed maxMelds : Nat) (canStart : Bool)
+    (hMelds : key.melds ≤ maxMelds) (hPair : key.pair ≤ 1) (choice : Choice) :
+    choice ∈ choices key fixed maxMelds canStart ↔ choice.Legal key fixed maxMelds canStart := by
+  have hLegal := choice_legal_iff choice key fixed maxMelds canStart hMelds hPair
+  dsimp only at hLegal
+  rw [← hLegal]
+  cases choice
+  simp only [choices]
+  split <;> simp_all [List.mem_flatMap, List.mem_map, List.mem_range]
+
+structure Frontier where
+  costs : Array (Option Nat)
+  active : List StateKey
+  deriving Inhabited
+
+@[inline] def StateKey.index (key : StateKey) : Nat :=
+  stateIndex key.melds key.pair key.previous key.older
+
+def Frontier.empty : Frontier := ⟨Array.replicate 250 none, []⟩
+
+@[inline] def Frontier.insert (frontier : Frontier) (key : StateKey) (cost : Nat) :
+    Frontier :=
+  let index := key.index
+  let active := if frontier.costs[index]!.isNone then key :: frontier.active else frontier.active
+  ⟨minInsert frontier.costs index cost, active⟩
+
+def advance (frontier : Frontier) (held fixed maxMelds : Nat) (canStart : Bool) : Frontier :=
+  frontier.active.foldl (init := Frontier.empty) fun next key =>
+    match frontier.costs[key.index]! with
+    | none => panic! "active suit DP state has no cost"
+    | some cost =>
+      foldChoices key fixed maxMelds canStart next fun acc choice =>
+        acc.insert (choice.nextKey key) (cost + (choice.targetCount key - held))
+
+def StateKey.Bounded (key : StateKey) (maxMelds : Nat) : Prop :=
+  key.melds ≤ maxMelds ∧ key.pair ≤ 1 ∧ key.previous ≤ 4 ∧ key.older ≤ 4
+
+structure Frontier.Represents (frontier : Frontier) (maxMelds : Nat)
+    (reachable : StateKey → Nat → Prop) : Prop where
+  size : frontier.costs.size = 250
+  bounded : ∀ key ∈ frontier.active, key.Bounded maxMelds
+  active_iff : ∀ key, key.Bounded maxMelds →
+    (key ∈ frontier.active ↔ frontier.costs[key.index]!.isSome = true)
+  minimum : ∀ key, key.Bounded maxMelds →
+    IsMinimumCost (reachable key) frontier.costs[key.index]!
+
+private theorem StateKey.Bounded.index_lt {key : StateKey} (h : key.Bounded maxMelds)
+    (hMax : maxMelds ≤ 4) : key.index < 250 :=
+  stateIndex_lt_250 key (h.1.trans hMax) h.2.1 h.2.2.1 h.2.2.2
+
+private theorem StateKey.Bounded.index_ne {key other : StateKey}
+    (h : key.Bounded maxMelds) (hOther : other.Bounded maxMelds)
+    (hMax : maxMelds ≤ 4) (hne : key ≠ other) : key.index ≠ other.index :=
+  fun he => hne (stateIndex_injective key other (h.1.trans hMax) h.2.1 h.2.2.1 h.2.2.2
+    (hOther.1.trans hMax) hOther.2.1 hOther.2.2.1 hOther.2.2.2 he)
+
+private theorem Frontier.empty_represents (maxMelds : Nat) (hMax : maxMelds ≤ 4) :
+    Frontier.empty.Represents maxMelds (fun _ _ => False) := by
+  constructor
+  · simp [Frontier.empty]
+  · simp [Frontier.empty]
+  · intro key hKey
+    have hi := hKey.index_lt hMax
+    simp [Frontier.empty, hi]
+  · intro key hKey
+    have hi := hKey.index_lt hMax
+    simp [Frontier.empty, hi, IsMinimumCost]
+
+private theorem Frontier.Represents.insert {frontier : Frontier} {reachable : StateKey → Nat → Prop}
+    {key : StateKey} (h : frontier.Represents maxMelds reachable)
+    (hKey : key.Bounded maxMelds) (hMax : maxMelds ≤ 4) (cost : Nat) :
+    (frontier.insert key cost).Represents maxMelds
+      (fun other value => reachable other value ∨ (other, value) = (key, cost)) := by
+  have hi : key.index < frontier.costs.size := h.size ▸ hKey.index_lt hMax
+  constructor
+  · simp only [Frontier.insert, minInsert]
+    split <;> simpa using h.size
+  · intro other
+    simp only [Frontier.insert]
+    split
+    · simp only [List.mem_cons]
+      rintro (rfl | hm)
+      · exact hKey
+      · exact h.bounded _ hm
+    · exact h.bounded _
+  · intro other hOther
+    change other ∈ (if frontier.costs[key.index]!.isNone then key :: frontier.active
+      else frontier.active) ↔ (minInsert frontier.costs key.index cost)[other.index]!.isSome = true
+    by_cases he : other = key
+    · subst other
+      rw [minInsert_at frontier.costs key.index cost hi]
+      have hm := h.active_iff key hKey
+      cases hc : frontier.costs[key.index]! <;> simp_all
+    · rw [minInsert_away _ _ _ _ (hOther.index_ne hKey hMax he)]
+      split <;> simpa [he] using h.active_iff other hOther
+  · intro other hOther
+    change IsMinimumCost _ (minInsert frontier.costs key.index cost)[other.index]!
+    by_cases he : other = key
+    · subst other
+      simpa using minInsert_preserves_minimum hi (h.minimum key hKey) cost
+    · rw [minInsert_away _ _ _ _ (hOther.index_ne hKey hMax he)]
+      simpa [he] using h.minimum other hOther
+
+private theorem Frontier.foldCandidates_represents (candidates : List (StateKey × Nat))
+    (frontier : Frontier) {reachable : StateKey → Nat → Prop}
+    (h : frontier.Represents maxMelds reachable) (hMax : maxMelds ≤ 4)
+    (hKeys : ∀ item ∈ candidates, item.1.Bounded maxMelds) :
+    (candidates.foldl (fun acc item => acc.insert item.1 item.2) frontier).Represents maxMelds
+      (fun key cost => reachable key cost ∨ (key, cost) ∈ candidates) := by
+  induction candidates generalizing frontier reachable with
+  | nil => simpa using h
+  | cons item tail ih =>
+    have hStep := h.insert (hKeys item (List.mem_cons_self ..)) hMax item.2
+    have hTail := ih (frontier.insert item.1 item.2) hStep
+      (fun entry hm => hKeys entry (List.mem_cons_of_mem _ hm))
+    simpa [List.foldl_cons, List.mem_cons, or_assoc] using hTail
+
+private def candidatesFor (frontier : Frontier) (held fixed maxMelds : Nat) (canStart : Bool)
+    (key : StateKey) : List (StateKey × Nat) :=
+  match frontier.costs[key.index]! with
+  | none => []
+  | some cost => (choices key fixed maxMelds canStart).map fun choice =>
+    (choice.nextKey key, cost + (choice.targetCount key - held))
+
+private theorem advance_eq_foldCandidates (frontier : Frontier) (held fixed maxMelds : Nat)
+    (canStart : Bool) {reachable : StateKey → Nat → Prop}
+    (h : frontier.Represents maxMelds reachable) :
+    advance frontier held fixed maxMelds canStart =
+      (frontier.active.flatMap (candidatesFor frontier held fixed maxMelds canStart)).foldl
+        (fun acc item => acc.insert item.1 item.2) Frontier.empty := by
+  unfold advance
+  rw [List.foldl_flatMap]
+  generalize Frontier.empty = init
+  generalize hKeys : frontier.active = keys
+  have hMem (key : StateKey) (hm : key ∈ keys) : key ∈ frontier.active := hKeys ▸ hm
+  clear hKeys
+  induction keys generalizing init with
+  | nil => rfl
+  | cons key rest ih =>
+    simp only [List.foldl_cons]
+    have hm := hMem key (List.mem_cons_self ..)
+    have hs := (h.active_iff key (h.bounded key hm)).mp hm
+    cases hc : frontier.costs[key.index]! with
+    | none => simp [hc] at hs
+    | some cost =>
+      simp only [hc, candidatesFor, foldChoices_eq, List.foldl_map] at ih ⊢
+      exact ih _ (fun other hm => hMem other (List.mem_cons_of_mem _ hm))
+
+/-- The executable rank step stores exactly the reachable minima for the next rank. -/
+theorem advance_represents (frontier : Frontier) (held fixed maxMelds : Nat)
+    (canStart : Bool) {reachable : StateKey → Nat → Prop}
+    (h : frontier.Represents maxMelds reachable) (hMax : maxMelds ≤ 4)
+    (hBound : ∀ key cost, reachable key cost → key.Bounded maxMelds) :
+    (advance frontier held fixed maxMelds canStart).Represents maxMelds
+      (IncomingCosts reachable held fixed maxMelds canStart) := by
+  let candidates := frontier.active.flatMap (candidatesFor frontier held fixed maxMelds canStart)
+  have hMem (key : StateKey) (cost : Nat) :
+      (key, cost) ∈ candidates ↔
+        IncomingCosts (fun prev value => prev ∈ frontier.active ∧
+          frontier.costs[prev.index]! = some value) held fixed maxMelds canStart key cost := by
+    simp only [candidates, List.mem_flatMap, IncomingCosts]
+    apply exists_congr
+    intro prev
+    constructor
+    · rintro ⟨ha, hm⟩
+      have hb := h.bounded prev ha
+      unfold candidatesFor at hm
+      cases hc : frontier.costs[prev.index]! with
+      | none => simp [hc] at hm
+      | some best =>
+        obtain ⟨choice, hChoice, he⟩ := List.mem_map.mp (by simpa only [hc] using hm)
+        exact ⟨choice, best, ⟨ha, rfl⟩,
+          (mem_choices_iff prev fixed maxMelds canStart hb.1 hb.2.1 choice).mp hChoice,
+          (Prod.mk.inj he).1, (Prod.mk.inj he).2.symm⟩
+    · rintro ⟨choice, best, ⟨ha, hc⟩, hLegal, he, hCost⟩
+      have hb := h.bounded prev ha
+      refine ⟨ha, ?_⟩
+      simp only [candidatesFor, hc, List.mem_map]
+      exact ⟨choice,
+        (mem_choices_iff prev fixed maxMelds canStart hb.1 hb.2.1 choice).mpr hLegal,
+        Prod.ext he hCost.symm⟩
+  have hCandidates : ∀ item ∈ candidates, item.1.Bounded maxMelds := by
+    rintro ⟨key, cost⟩ hm
+    obtain ⟨prev, choice, _, _, hLegal, rfl, _⟩ := (hMem key cost).mp hm
+    exact ⟨hLegal.2.2.2.1, (choice.nextKey_bounds prev hLegal hMax).2⟩
+  have hFold := Frontier.foldCandidates_represents candidates Frontier.empty
+    (Frontier.empty_represents maxMelds hMax) hMax hCandidates
+  rw [← advance_eq_foldCandidates frontier held fixed maxMelds canStart h] at hFold
+  classical
+  let old := fun key => if key ∈ frontier.active then frontier.costs[key.index]! else none
+  have hOld (key : StateKey) : IsMinimumCost (reachable key) (old key) := by
+    by_cases hb : key.Bounded maxMelds
+    · by_cases ha : key ∈ frontier.active
+      · simpa [old, ha] using h.minimum key hb
+      · have hc : frontier.costs[key.index]! = none := by
+          have hn := h.active_iff key hb
+          cases he : frontier.costs[key.index]! <;> simp_all
+        simpa [old, ha, hc] using h.minimum key hb
+    · have ha : key ∉ frontier.active := fun ha => hb (h.bounded key ha)
+      simp only [old, ite_eq_right ha, IsMinimumCost]
+      exact fun cost hr => hb (hBound key cost hr)
+  refine ⟨hFold.size, hFold.bounded, hFold.active_iff, fun key hb => ?_⟩
+  apply (incomingCosts_minimum_iff hOld held fixed maxMelds canStart key _).mp
+  have hRel : (fun cost => False ∨ (key, cost) ∈ candidates) =
+      IncomingCosts (fun prev value => old prev = some value) held fixed maxMelds canStart key := by
+    funext cost
+    apply propext
+    simp only [false_or, hMem]
+    have eq : (fun prev value => prev ∈ frontier.active ∧
+        frontier.costs[prev.index]! = some value) = (fun prev value => old prev = some value) := by
+      funext prev value
+      apply propext
+      by_cases ha : prev ∈ frontier.active <;> simp [old, ha]
+    rw [eq]
+  rw [← hRel]
+  exact hFold.minimum key hb
+
+def scanFrontier (hand : Hand) (occupied : Multiset Tile)
+    (canStart : Nat → Tile → Bool) (maxMelds : Nat) :
+    List Tile → Nat → Frontier → Frontier
+  | [], _, frontier => frontier
+  | tile :: rest, position, frontier =>
+    scanFrontier hand occupied canStart maxMelds rest (position + 1)
+      (advance frontier (hand.counts tile) (occupied.count tile) maxMelds (canStart position tile))
+
+def scanReachable (hand : Hand) (occupied : Multiset Tile)
+    (canStart : Nat → Tile → Bool) (maxMelds : Nat) :
+    List Tile → Nat → (StateKey → Nat → Prop) → StateKey → Nat → Prop
+  | [], _, reachable => reachable
+  | tile :: rest, position, reachable =>
+    scanReachable hand occupied canStart maxMelds rest (position + 1)
+      (IncomingCosts reachable (hand.counts tile) (occupied.count tile) maxMelds
+        (canStart position tile))
+
+theorem scanFrontier_represents (hand : Hand) (occupied : Multiset Tile)
+    (canStart : Nat → Tile → Bool) (maxMelds : Nat) (tiles : List Tile) (position : Nat)
+    (frontier : Frontier) {reachable : StateKey → Nat → Prop}
+    (h : frontier.Represents maxMelds reachable) (hMax : maxMelds ≤ 4)
+    (hBound : ∀ key cost, reachable key cost → key.Bounded maxMelds) :
+    (scanFrontier hand occupied canStart maxMelds tiles position frontier).Represents maxMelds
+      (scanReachable hand occupied canStart maxMelds tiles position reachable) := by
+  induction tiles generalizing position frontier reachable with
+  | nil => exact h
+  | cons tile rest ih =>
+    simp only [scanFrontier, scanReachable]
+    apply ih _ _ (advance_represents frontier _ _ maxMelds _ h hMax hBound)
+    rintro key _ ⟨prev, choice, _, _, hLegal, rfl, _⟩
+    exact ⟨hLegal.2.2.2.1, (choice.nextKey_bounds prev hLegal hMax).2⟩
+
+def startKey : StateKey := ⟨0, 0, 0, 0⟩
+
+def Frontier.initial : Frontier := Frontier.empty.insert startKey 0
+
+theorem Frontier.initial_represents (maxMelds : Nat) (hMax : maxMelds ≤ 4) :
+    Frontier.initial.Represents maxMelds (fun key cost => (key, cost) = (startKey, 0)) := by
+  have hKey : startKey.Bounded maxMelds := ⟨Nat.zero_le _, by decide, by decide, by decide⟩
+  simpa [Frontier.initial] using (Frontier.empty_represents maxMelds hMax).insert hKey hMax 0
+
 def scanCosts (hand : Hand) (occupied : Multiset Tile)
     (tiles : List Tile) (canStart : Nat → Tile → Bool) (maxMelds : Nat) :
     Array (Option Nat) := Id.run do
-  let mut states : Array (Option Nat) := Array.replicate 250 none
-  states := states.set! (stateIndex 0 0 0 0) (some 0)
-  let mut active : List StateKey := [⟨0, 0, 0, 0⟩]
-  let mut position := 0
-  for tile in tiles do
-    let mut next : Array (Option Nat) := Array.replicate 250 none
-    let mut nextActive : List StateKey := []
-    let held := hand.counts tile
-    let fixed := occupied.count tile
-    let sequenceAllowed := canStart position tile
-    for key in active do
-      match states[stateIndex key.melds key.pair key.previous key.older]! with
-      | none => panic! "active suit DP state has no cost"
-      | some cost =>
-          let carried := key.previous + key.older + fixed
-          if carried ≤ copiesPerTile then
-            let available := copiesPerTile - carried
-            for starts in [:startsMax key available maxMelds sequenceAllowed + 1] do
-              for triplet in [:tripletLimit key available maxMelds starts] do
-                for head in [:headLimit key available starts triplet] do
-                  let choice : Choice := ⟨starts, triplet, head⟩
-                  let target := choice.targetCount key
-                  let newCost := cost + (target - held)
-                  let newKey := choice.nextKey key
-                  let index := stateIndex newKey.melds newKey.pair newKey.previous newKey.older
-                  if next[index]!.isNone then
-                    nextActive := newKey :: nextActive
-                  next := minInsert next index newCost
-    states := next
-    active := nextActive
-    position := position + 1
+  let frontier := scanFrontier hand occupied canStart maxMelds tiles 0 Frontier.initial
   let mut result : Array (Option Nat) := Array.replicate 10 none
   for melds in [:maxMelds + 1] do
     for pair in [:2] do
-      result := result.set! (melds * 2 + pair) states[stateIndex melds pair 0 0]!
+      result := result.set! (melds * 2 + pair) frontier.costs[stateIndex melds pair 0 0]!
   return result
 
 def localCosts (hand : Hand) (occupied : Multiset Tile)
