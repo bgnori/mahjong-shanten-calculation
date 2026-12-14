@@ -6,8 +6,8 @@
 
 ## 契約・ドメイン
 
-- [リポジトリREADME](../README.md): Go契約、入力、結果、エラー、検査方法。
-- [用語集](./GLOSSARY.md): Go契約、麻雀モデル、Lean証明に共通する用語。
+- [リポジトリREADME](../README.md): JSON契約、入力、結果、エラー、検査方法。
+- [用語集](./GLOSSARY.md): JSON契約、麻雀モデル、Lean証明に共通する用語。
 - [ブロック用語](./SHANTEN_BLOCKS.md): 面子手モデルの面子、搭子、ブロック、雀頭。
 
 ## Leanモデル

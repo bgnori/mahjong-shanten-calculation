@@ -16,7 +16,7 @@
   "postCreateCommand": "lake update && lake exe cache get $(find Shanten -name '*.lean' -exec sed -n 's/^import \\(Mathlib\\..*\\)$/\\1/p' {} + | sort -u)",
   "customizations": {
     "vscode": {
-      "extensions": ["golang.go", "leanprover.lean4"]
+      "extensions": ["leanprover.lean4"]
     }
   }
 }

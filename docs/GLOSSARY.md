@@ -1,10 +1,10 @@
 # Mahjong Shanten Glossary / シャンテン用語集
 
-This glossary records terminology used by this repository's Go contract,
+This glossary records terminology used by this repository's JSON contract,
 Mahjong model, and Lean proofs. Shared domain definitions are canonical in the
 [Mahjong Domain Core glossary](https://github.com/bgnori/mahjong-domain-core/blob/main/docs/GLOSSARY.md).
 
-この文書は、リポジトリの文書・Go契約・Lean4モデルで使う用語を、初めて
+この文書は、リポジトリの文書・JSON契約・Lean4モデルで使う用語を、初めて
 読む人が同じ意味で解釈できるように整理したものです。
 
 ## How to read / 読み方
@@ -12,10 +12,9 @@ Mahjong model, and Lean proofs. Shared domain definitions are canonical in the
 - **正式語**: このリポジトリで優先して使う表記。
 - **別名**: 一般に使われる表記。ただし、意味が同じとは限らない場合は注意書きを
   付けています。
-- **範囲**: `[麻雀]` はゲーム上の概念、`[Go]` はGo契約、`[Lean]` はLean
+- **範囲**: `[麻雀]` はゲーム上の概念、`[Lean]` はLean
   の定義、`[数学]` は証明・仕様の概念、`[IT]` はソフトウェア設計の概念です。
-- 英語の識別子は、説明中ではバッククォートで囲みます。識別子が似ていても、
-  GoとLeanで意味が異なる場合は別の項目として扱います。
+- 英語の識別子は、説明中ではバッククォートで囲みます。
 
 ## Canonical shared-domain terms / 共通ドメイン用語の正本
 
@@ -78,13 +77,13 @@ CIでは分類側も`main`でチェックアウトし、検証した各コミッ
   各色の1・9と字牌。国士無双の対象牌種を指すときは、字牌を含む
   「么九牌・字牌」全13種という意味で使う。
 
-- **正規化 (normalization)** `[Go][Lean]`
+- **正規化 (normalization)** `[Lean]`
   共通核における34種への正規化は上記用語集を参照してください。Leanの`Input37`は
   Coreの`Tile37SignedCounts`（`Tile37 → Int`）を使い、`normalizeTile37SignedCounts`
   で赤牌を統合した34種カウントへ射影します。番号は`Int37Index`として入力境界と
   違反位置に残し、牌種型としては使いません。Go実装の入力規約はCoreの意味に追随します。
 
-- **カウント (count)** `[一般][Go][Lean]`
+- **カウント (count)** `[一般][Lean]`
   牌種ごとの枚数。shanten Go契約の`Counts37`は符号付き37種入力、Leanの
   `MahjongDomain.Tile37SignedCounts`は牌種を`Tile37`で添字付けする共有表現、
   `MahjongDomain.TileCounts`は正規化後の自然数カウントです。`Int37Index`は旧来の
@@ -119,12 +118,12 @@ CIでは分類側も`main`でチェックアウトし、検証した各コミッ
   基底の`counts`は手元牌を表し、固定面子の牌内容やカウント妥当性の証拠は
   保持しない。カウント上限は`ValidCounts`など利用箇所の前提で扱う。
 
-- **手元牌 (standing tiles)** `[麻雀][Go]`
+- **手元牌 (standing tiles)** `[麻雀]`
   固定面子に含まれない手牌。Goの `Input.Standing` は暗槓を含むすべての
   `Melds` を除いた枚数である。「門前」とは副露していない状態を指す場合も
   あるため、この契約では状態名として「standing」を優先する。
 
-- **固定面子 (fixed meld)** `[麻雀][Go]`
+- **固定面子 (fixed meld)** `[麻雀]`
   副露面子または暗槓など、入力時点ですでに確定している面子。面子手では
   面子1個として数える。暗槓は門前扱いを保つことがあるが、七対子・国士無双を
   適用可能にはしない。
@@ -133,15 +132,15 @@ CIでは分類側も`main`でチェックアウトし、検証した各コミッ
   完成した組。順子または刻子を基本とし、槓は牌を4枚使うが面子数では1個と
   数える。未完成の2枚組を面子とは呼ばず、搭子と呼ぶ。
 
-- **順子 (sequence / chi)** `[麻雀][Go][Lean]`
+- **順子 (sequence / chi)** `[麻雀][Lean]`
   同じ種類の連続した3枚。例は3・4・5萬。Goの `Chi` は固定順子、
   Leanの `MentsuCandidate.shuntsu` は共有 `Shuntsu` で順子の牌種集合を表す。
 
-- **刻子 (triplet / pon)** `[麻雀][Go][Lean]`
+- **刻子 (triplet / pon)** `[麻雀][Lean]`
   同じ牌種3枚。Goの `Pon` は固定刻子、Leanの `MentsuCandidate.koutsu` は完成した
   刻子を表す。
 
-- **槓 (kan)** `[麻雀][Go]`
+- **槓 (kan)** `[麻雀]`
   同じ牌種4枚からなる固定面子。`Ankan`（暗槓）、`Daiminkan`（大明槓）、
   `Kakan`（加槓）を区別する。`Kakan` は元のポンに4枚目を加えた一つの
   面子であり、ポンと別の面子として数えない。
@@ -184,47 +183,25 @@ CIでは分類側も`main`でチェックアウトし、検証した各コミッ
 
 - **シャンテン数 (shanten)** `[麻雀][プロジェクト]`
   完成までに必要な改善回数から1を引いた値。完成は `-1`、テンパイは `0`、
-  1シャンテンは `1`。Goの `Result` とLeanの `ShapeShanten` はこの符号規約を
+  1シャンテンは `1`。JSON出力とLeanの `ShapeShanten` はこの符号規約を
   共有する。
 
 - **形 (shape)** `[数学][Lean]`
   面子手・七対子・国士無双のいずれか。Leanの `Shape` はこの3候補を列挙する
   型であり、一般的な「形状」という意味の語と区別する。
 
-- **適用可能性 (applicability)** `[数学][Go][Lean]`
+- **適用可能性 (applicability)** `[数学][Lean]`
   その形を手牌に対して評価してよいか。面子手は常に適用可能。七対子と
   国士無双は固定面子がない場合だけ適用可能。適用不可はエラーではない。
 
-### Go and information technology / Go・情報技術の用語
+### Information technology / 情報技術の用語
 
-- **契約 (contract)** `[IT][Go]`
-  型、入力制約、結果の意味、エラー、所有権・決定性など、実装が守る境界。
-  このリポジトリのGoパッケージは計算器そのものではなく、
-  `aka37-shanten/v2` 契約を定義する。
-
-- **API / インターフェース** `[IT][Go]`
-  呼び出し側から見える型と操作の境界。Goの `Calculator` インターフェースは
-  `Calculate(Input) (Result, error)` だけを要求する。
+- **契約 (contract)** `[IT]`
+  入力制約、結果の形式と意味、エラーなど、実装が守る境界。
+  Lean CLIのJSON契約版は `aka37-shanten/v2`。
 
 - **アダプター (adapter)** `[IT]`
-  Go契約の入力・出力を、特定の計算バックエンドの形式へ変換する層。入力検証、
-  赤5の正規化、結果検証、エラーのラッピングを担う。バックエンド自体とは別。
-
-- **バックエンド (backend)** `[IT]`
-  実際に数値計算を行う交換可能な実装。v1パッケージには含まれず、将来の
-  アダプターから利用する。
-
-- **能力 (capability)** `[IT]`
-  バックエンドが特定の形を計算できること。形が適用不可なのと、バックエンドが
-  未対応なのは別である。未対応は `ErrUnsupported`。
-
-- **センチネルエラー (sentinel error)** `[Go]`
-  `errors.Is` で分類するための共有エラー値。`ErrInvalidCount` などが該当する。
-  呼び出し側はエラーメッセージ文字列ではなく `errors.Is` を使う。
-
-- **所有権 (ownership)** `[IT]`
-  入力の変更・保持に関する責任。`Calculator` は入力を変更せず、後で使うために
-  スライスを保持してはならない。呼び出し側も計算中は入力を変更しない。
+  JSONや共有牌姿など、利用側の表現を計算モデルの入出力に変換する層。
 
 - **決定性 (determinism)** `[IT][数学]`
   同じ正規化済み入力に対して同じ結果を返す性質。探索順やバックエンドの交換が
@@ -343,11 +320,11 @@ CIでは分類側も`main`でチェックアウトし、検証した各コミッ
 
 | 識別子 | 意味 | 主な場所 |
 |---|---|---|
-| `Counts37` | 赤5を別要素として保持する37要素のGoカウント配列。計算前に通常5へ合算する。 | [`shanten.go`](../shanten.go) |
-| `Result.MentsuHand` | Go契約における面子手のシャンテン値。常に適用可能で、完成は`-1`。 | [`shanten.go`](../shanten.go) |
+| `Tile37SignedCounts` | 赤5を別要素として保持するCoreの符号付きカウント。計算前に通常5へ合算する。 | [`Shanten/Input37.lean`](../Shanten/Input37.lean) |
+| `mentsu_hand_shanten` | JSON出力における面子手のシャンテン値。常に適用可能で、完成は`-1`。 | [`SnapshotJson.lean`](../Shanten/Experimental/SnapshotJson.lean) |
 | `Hand` | Leanの手牌抽象モデル。`MahjongDomain.Hand`を基底とし、固定面子数を加える。固定面子の牌内容やカウント妥当性の証拠は持たない。 | [`Shanten/Core.lean`](../Shanten/Core.lean) |
 | `MahjongDomain.Tile` | Leanの正規化済み牌種。34種類で、赤5を分離しない。 | [Core用語集](https://github.com/bgnori/mahjong-domain-core/blob/main/docs/GLOSSARY.md) |
-| `MahjongDomain.MentsuCandidate` | 副露状態を含まない順子または刻子の形。Goの入力固定面子と同義ではない。 | [Core用語集](https://github.com/bgnori/mahjong-domain-core/blob/main/docs/GLOSSARY.md) |
+| `MahjongDomain.MentsuCandidate` | 副露状態を含まない順子または刻子の形。固定面子と同義ではない。 | [Core用語集](https://github.com/bgnori/mahjong-domain-core/blob/main/docs/GLOSSARY.md) |
 | `Taatsu` | Leanで表す未完成の2枚組。対子形または順子形。 | [`Shanten/MentsuHand.lean`](../Shanten/MentsuHand.lean) |
 | `ValidCounts` | 各牌種のカウントが4以下であるという述語。 | [`Shanten/Core.lean`](../Shanten/Core.lean) |
 | `IsThirteenTileHand` | 固定面子なし、手元牌13枚、かつ4枚制限を満たすという述語。 | [`Shanten/Core.lean`](../Shanten/Core.lean) |

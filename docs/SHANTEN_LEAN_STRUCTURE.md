@@ -29,7 +29,7 @@
 | [Capacity/SevenPairsAndThirteenOrphans.lean](../Shanten/Capacity/SevenPairsAndThirteenOrphans.lean) | 七対子・国士無双の計算API、13・14枚相当の容量付き仕様一致、固定面子による適用除外。 |
 | [Capacity/Overall.lean](../Shanten/Capacity/Overall.lean) | 3形の計算窓口と総合最小値、仕様一致・存在一意性、完成値・固定面子時の帰着・旧総合仕様との一致。 |
 | [Capacity/Examples.lean](../Shanten/Capacity/Examples.lean) | R2のA/B、14枚相当の最適打牌、七対子・国士無双と総合値、容量超過・槓の回帰例。 |
-| [Input37.lean](../Shanten/Input37.lean) | 符号付き37種入力のLean側の公開入口。Go実装ではない。 |
+| [Input37.lean](../Shanten/Input37.lean) | 符号付き37種入力の公開入口。 |
 | [Input37/Basic.lean](../Shanten/Input37/Basic.lean) | aka37添字・物理容量、整数上の赤5統合、総枚数保存、統合後容量、入力妥当性の宣言的仕様。 |
 | [Input37/Validation.lean](../Shanten/Input37/Validation.lean) | 共有集約による正規化、正規化前の検証と位置付きエラー、受理と入力仕様の同値。 |
 | [Input37/Correctness.lean](../Shanten/Input37/Correctness.lean) | 枚数・固定牌の保存、容量付き入力への接続、正規化の保存と赤の割当て変更に対する値不変性。 |

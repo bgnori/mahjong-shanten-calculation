@@ -57,18 +57,17 @@
 `lake update` やキャッシュ削除は行わない。Linux、Python 3、Leanが必要。
 `LEAN_NUM_THREADS` は測定時に固定する。次の制限値は操作例であり、性能目標ではない。
 
-### ネイティブ実行でのLean・Go比較
+### ネイティブ実行でのLean実装間比較
 
-既存の実験的な色別DPと増分版を、同一のJSON入力でGo `CapacityCalculator`と
-比較できる。両者は未証明の実装であり、一致は仕様一致の証明ではない。
+色別DP・キャッシュ付き色別DP・増分版を同一のJSON入力で比較できる。
+実装間の一致は、仕様一致の証明の代わりにはならない。
 合成入力は牌の物理IDを重複なく選び、13・14枚相当とチー・ポン・暗槓を含む。
 デフォルトは固定面子0〜4組を均等に含む。`--fixed-melds 0`は門前のみを測る。
 
 ```sh
 lake build shanten-fast-experiment hand-snapshot-shanten
-go build -o /tmp/hand-snapshot-shanten ./cmd/hand-snapshot-shanten
-python3 benchmarks/compare_native.py --go /tmp/hand-snapshot-shanten
-python3 benchmarks/compare_native.py --go /tmp/hand-snapshot-shanten --fixed-melds 0
+python3 benchmarks/compare_native.py
+python3 benchmarks/compare_native.py --fixed-melds 0
 python3 -m unittest discover -s benchmarks -p 'test_*.py'
 ```
 

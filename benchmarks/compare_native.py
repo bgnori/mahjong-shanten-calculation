@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare native Lean and Go batch calculations on deterministic synthetic hands."""
+"""Compare native Lean batch calculations on deterministic synthetic hands."""
 
 import argparse
 import json
@@ -74,7 +74,6 @@ def run(executable: list[str], payload: str, expected_count: int) -> tuple[list,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--go", type=Path, required=True, help="Go batch CLI executable")
     parser.add_argument("--count", type=int, default=1000)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--seed", type=int, default=82671)
@@ -92,7 +91,7 @@ def main() -> None:
     commands = [
         ("lean-incremental", [str(lean), "incremental"]),
         ("lean-suit", [str(lean), "suit"]),
-        ("go", [str(args.go.resolve())]),
+        ("lean-cached-suit", [str(lean), "cached-suit"]),
     ]
     expected = None
     for name, command in commands:

@@ -9,21 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  go:
-    name: Go contract
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      GOTOOLCHAIN: local
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version-file: go.mod
-          cache: false
-      - run: go test ./...
-      - run: go vet ./...
-
   lean:
     name: Lean proofs
     runs-on: ubuntu-latest
@@ -146,10 +131,3 @@ jobs:
           lake exe cache get $(find Mahjong MahjongTests ../mahjong-domain-core/MahjongDomain \
             -name '*.lean' -exec sed -n 's/^\(public \)\?import \(Mathlib\..*\)$/\2/p' {} + | sort -u)
           lake build Mahjong MahjongTests
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version-file: mahjong-wait-classification/go.mod
-          cache: false
-      - name: Test classification Go contract
-        working-directory: mahjong-wait-classification
-        run: go test ./mahjong
