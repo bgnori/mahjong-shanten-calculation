@@ -7,7 +7,6 @@ public import Mathlib.Data.Multiset.Replicate
 public import MahjongDomain.Hand
 public import MahjongDomain.Parts
 public import MahjongDomain.Orphans
-import Mathlib.Tactic.DeriveFintype
 
 @[expose] public section
 
