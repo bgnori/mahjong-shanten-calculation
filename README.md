@@ -80,6 +80,13 @@ The CLI rejects invalid input with a diagnostic and nonzero exit status.
 Lean callers can validate first and use `Shanten.SnapshotSearch.evaluate`
 for the cached three-shape calculation.
 
+For a valid 13- or 14-tile-equivalent snapshot, the
+[snapshot correctness theorem](Shanten/Experimental/SuitDP/Global.lean) connects
+that entry point to `Capacity.IsShapeShanten`, including `none` for inapplicable
+shapes. Any two implementations proved to satisfy this same specification on
+the same input must return identical three-shape results. This does not by itself
+certify a different revision or establish compatibility of persisted hand keys.
+
 ## Checks
 
 For local development with the shared domain, wait-classification, and

@@ -1,6 +1,7 @@
 module
 
 public import Shanten.Experimental.SuitDP.Reverse
+public import Shanten.Capacity.HandSnapshot
 public import Shanten.Capacity.Overall
 public import Shanten.SnapshotSearch
 
@@ -383,6 +384,35 @@ end Shanten.Experimental.CachedSuitDP
 
 namespace Shanten.SnapshotSearch
 
+def Values.forShape (values : Values) : Shape → Option Int
+  | .mentsuHand => values.mentsu
+  | .sevenPairs => values.sevenPairs
+  | .thirteenOrphans => values.thirteenOrphans
+
+/-- The three results satisfy the mathematical specification, independently of
+    the implementation that produced them. -/
+def Values.SatisfiesSpec (values : Values) (fixed : List Capacity.FixedMeld)
+    (hand : Hand) : Prop :=
+  ∀ shape, match values.forShape shape with
+    | some value => Capacity.IsShapeShanten fixed hand shape value
+    | none => ¬ Applicable shape hand
+
+theorem Values.eq_of_satisfiesSpec {left right : Values}
+    (hleft : left.SatisfiesSpec fixed hand) (hright : right.SatisfiesSpec fixed hand) :
+    left = right := by
+  have same (shape : Shape) : left.forShape shape = right.forShape shape := by
+    have hl := hleft shape
+    have hr := hright shape
+    cases ha : left.forShape shape <;> cases hb : right.forShape shape <;>
+      simp only [ha] at hl <;> simp only [hb] at hr
+    · rfl
+    · exact (hl hr.1).elim
+    · exact (hr hl.1).elim
+    · exact congrArg some (Capacity.isShapeShanten_unique hl hr)
+  cases left
+  cases right
+  exact Values.mk.injEq .. |>.mpr ⟨same .mentsuHand, same .sevenPairs, same .thirteenOrphans⟩
+
 /-- The in-process snapshot entry preserves the cache invariant and all three
     reference results, including inapplicable shapes. -/
 theorem evaluate_eq_shapeSearch {cache : Cache} {fixed : List Capacity.FixedMeld} {hand : Hand}
@@ -394,5 +424,39 @@ theorem evaluate_eq_shapeSearch {cache : Cache} {fixed : List Capacity.FixedMeld
     result.2.thirteenOrphans = Capacity.shapeSearch fixed hand .thirteenOrphans := by
   obtain ⟨hSound, hValue⟩ := Experimental.CachedSuitDP.minimumSearch_eq_capacity_search sound valid
   exact ⟨hSound, hValue, rfl, rfl⟩
+
+theorem evaluate_satisfiesSpec {cache : Cache} {fixed : List Capacity.FixedMeld}
+    {hand : Hand} (sound : cache.Sound)
+    (size : Capacity.IsThirteenTileEquivalentHand fixed hand ∨
+      Capacity.IsFourteenTileEquivalentHand fixed hand) :
+    (evaluate cache fixed hand).1.Sound ∧ (evaluate cache fixed hand).2.SatisfiesSpec fixed hand := by
+  have valid : Capacity.ValidHand fixed hand := size.elim (·.1) (·.1)
+  have hsize : tileCount hand + 3 * fixed.length = 13 ∨
+      tileCount hand + 3 * fixed.length = 14 :=
+    size.elim (fun h => Or.inl h.2) (fun h => Or.inr h.2)
+  obtain ⟨hcache, hm, hs, ht⟩ := evaluate_eq_shapeSearch sound valid
+  refine ⟨hcache, ?_⟩
+  intro shape
+  have hvalue : (evaluate cache fixed hand).2.forShape shape =
+      Capacity.shapeSearch fixed hand shape := by
+    cases shape
+    · exact hm
+    · exact hs
+    · exact ht
+  rw [hvalue]
+  cases h : Capacity.shapeSearch fixed hand shape with
+  | none => exact (Capacity.shapeSearch_eq_none_iff valid hsize shape).mp h
+  | some value => exact (Capacity.shapeSearch_eq_some_iff valid hsize shape).mp h
+
+/-- On a valid 13- or 14-tile-equivalent snapshot, the DB's in-process
+    evaluation preserves cache soundness and returns the specified values. -/
+theorem evaluate_snapshot_satisfiesSpec {cache : Cache} (sound : cache.Sound)
+    (snapshot : MahjongDomain.HandSnapshot) :
+    let projected := Capacity.ofHandSnapshot snapshot
+    (Capacity.IsThirteenTileEquivalentHand projected.1 projected.2 ∨
+      Capacity.IsFourteenTileEquivalentHand projected.1 projected.2) →
+    let result := evaluate cache projected.1 projected.2
+    result.1.Sound ∧ result.2.SatisfiesSpec projected.1 projected.2 :=
+  fun size => evaluate_satisfiesSpec sound size
 
 end Shanten.SnapshotSearch
